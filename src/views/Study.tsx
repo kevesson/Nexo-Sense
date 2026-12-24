@@ -2,10 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { hasCloze, spokenText } from '../cloze'
 import { ClozeText } from '../ClozeText'
 import { db, type Card, type Deck } from '../db'
+import { editCard } from '../decks'
+import { t } from '../i18n'
+import { MediaView } from '../MediaView'
 import { loadSettings } from '../settings'
 import { playTone } from '../sound'
 import { languages, speak, stopSpeaking, useCanSpeak } from '../speech'
 import { answer, getBatch, pending, pickNext } from '../study'
+import { CardForm } from './CardForm'
+import { Today, useStats } from './Progress'
 
 interface Session {
   ids: string[]
@@ -21,6 +26,8 @@ export function Study({ deckId }: { deckId?: string }) {
   const [session, setSession] = useState<Session>()
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const stats = useStats()
   const busy = useRef(false)
   const answerRef = useRef<HTMLDivElement>(null)
   const revealRef = useRef<HTMLButtonElement>(null)
@@ -69,27 +76,28 @@ export function Study({ deckId }: { deckId?: string }) {
   // Na lacuna, a resposta é a própria frase completa.
   const side = card && (revealed && !cloze ? card.back : spokenText(card.front, revealed))
   const lang = revealed && !cloze ? deck?.backLang : deck?.frontLang
+  const langName = languages.find((l) => l.id === lang)?.label
   const canSpeak = useCanSpeak(lang)
   const listen = useCallback(() => {
-    if (side && lang && canSpeak) speak(side, lang)
+    if (side?.trim() && lang && canSpeak) speak(side, lang)
   }, [side, lang, canSpeak])
 
   useEffect(() => {
-    if (settings.autoSpeak) listen()
+    if (settings.autoSpeak && !editing) listen()
     return () => {
       stopSpeaking()
     }
     // session muda a cada resposta, inclusive quando o mesmo card volta.
-  }, [listen, session, settings])
+  }, [listen, session, settings, editing])
 
   useEffect(() => {
     if (revealed) answerRef.current?.focus()
     else revealRef.current?.focus()
-  }, [revealed, session?.card])
+  }, [revealed, session?.card, editing])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (editing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.toLowerCase() === 'o') listen()
       if (!revealed) return
       if (e.key === '1') void rate(false)
@@ -97,13 +105,13 @@ export function Study({ deckId }: { deckId?: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [revealed, rate, listen])
+  }, [revealed, rate, listen, editing])
 
   if (!session) {
     return error ? (
       <main className="narrow">
-        <h1>Não foi possível abrir a sessão</h1>
-        <a href="#/">Voltar ao início</a>
+        <h1>{t('Não foi possível abrir a sessão')}</h1>
+        <a href="#/">{t('Voltar ao início')}</a>
       </main>
     ) : null
   }
@@ -111,20 +119,39 @@ export function Study({ deckId }: { deckId?: string }) {
   if (!card) {
     return (
       <main className="study finish">
-        <h1>{session.ids.length ? 'Sessão concluída. Bom trabalho.' : 'Tudo pronto por hoje.'}</h1>
+        <h1>{session.ids.length ? t('Sessão concluída. Bom trabalho.') : t('Tudo pronto por hoje.')}</h1>
         <p className="soft">
-          {session.more ? 'Quer continuar mais um pouco ou parar por aqui?' : 'Volte quando quiser.'}
+          {session.more ? t('Quer continuar mais um pouco ou parar por aqui?') : t('Volte quando quiser.')}
         </p>
+        {stats && stats.today.cards > 0 && <Today stats={stats} />}
         <div className="actions">
           {session.more && (
             <button onClick={() => start().catch(() => setError(true))}>
-              {settings.minutes ? `Mais ${settings.minutes} minutos` : 'Continuar'}
+              {settings.minutes ? t('Mais {n} minutos', { n: settings.minutes }) : t('Continuar')}
             </button>
           )}
           <a className="button primary" href="#/">
-            Voltar ao início
+            {t('Voltar ao início')}
           </a>
         </div>
+      </main>
+    )
+  }
+
+  if (editing) {
+    return (
+      <main className="narrow">
+        <h1>{t('Editar card')}</h1>
+        <CardForm
+          initial={card}
+          submit={t('Salvar')}
+          onCancel={() => setEditing(false)}
+          onSave={async (text) => {
+            await editCard(db, card.id, text)
+            setSession({ ...session, card: await db.cards.get(card.id) })
+            setEditing(false)
+          }}
+        />
       </main>
     )
   }
@@ -132,22 +159,28 @@ export function Study({ deckId }: { deckId?: string }) {
   return (
     <main className={`study text-${settings.textSize}${settings.animations ? ' animate' : ''}`}>
       <div className="study-top">
-        <progress value={session.done} max={session.ids.length} aria-label="Progresso da sessão" />
+        <progress value={session.done} max={session.ids.length} aria-label={t('Progresso da sessão')} />
+        <button className="quiet" onClick={() => setEditing(true)}>
+          {t('Editar')}
+        </button>
         <a className="button quiet" href="#/">
-          Parar
+          {t('Parar')}
         </a>
       </div>
 
       <div className="flashcard">
         <div className="front" ref={cloze ? answerRef : undefined} tabIndex={-1}>
+          {card.frontMedia && <MediaView media={card.frontMedia} />}
           <ClozeText text={card.front} revealed={revealed} />
         </div>
-        {revealed && card.back && (
+        {revealed && (card.back || card.backMedia) && (
           <div className="back" ref={cloze ? undefined : answerRef} tabIndex={-1}>
+            {card.backMedia && <MediaView media={card.backMedia} />}
             {card.back}
           </div>
         )}
         {lang &&
+          side?.trim() &&
           (canSpeak ? (
             <button
               className="quiet listen"
@@ -158,29 +191,29 @@ export function Study({ deckId }: { deckId?: string }) {
                 else revealRef.current?.focus()
               }}
             >
-              Ouvir <kbd>O</kbd>
+              {t('Ouvir')} <kbd>O</kbd>
             </button>
           ) : (
             <p className="soft no-voice">
-              Este aparelho não tem voz em {languages.find((l) => l.id === lang)?.label.toLowerCase() ?? lang}.
+              {t('Este aparelho não tem voz para este idioma: {lang}.', { lang: langName ? t(langName) : lang })}
             </p>
           ))}
       </div>
 
       <div className="study-actions">
-        {error && <p role="alert">Não foi possível salvar a resposta. Tente de novo.</p>}
+        {error && <p role="alert">{t('Não foi possível salvar a resposta. Tente de novo.')}</p>}
         {revealed ? (
           <div className="answers">
             <button onClick={() => rate(false)}>
-              Não lembrei <kbd>1</kbd>
+              {t('Não lembrei')} <kbd>1</kbd>
             </button>
             <button className="primary" onClick={() => rate(true)}>
-              Lembrei <kbd>2</kbd>
+              {t('Lembrei')} <kbd>2</kbd>
             </button>
           </div>
         ) : (
           <button ref={revealRef} className="primary big" onClick={() => setRevealed(true)}>
-            Mostrar resposta
+            {t('Mostrar resposta')}
           </button>
         )}
       </div>

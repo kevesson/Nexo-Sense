@@ -17,6 +17,9 @@ export interface Card {
   deckId: string
   front: string
   back: string
+  /** Imagem ou vídeo de cada lado: id na tabela `media`. */
+  frontMedia?: string
+  backMedia?: string
   /** Próxima revisão, copiada de `fsrs.due` para busca rápida. */
   due: string
   fsrs: FsrsState
@@ -39,11 +42,26 @@ export interface Deleted {
   deletedAt: string
 }
 
+/** Respostas de cards excluídos. Mantêm os dias de estudo no mapa. */
+export type Archived = Pick<Review, 'id' | 'cardId' | 'grade' | 'reviewedAt'>
+
+/** Nunca muda depois de gravada: trocar a imagem de um card cria outra. */
+export interface Media {
+  id: string
+  type: string
+  bytes: ArrayBuffer
+  createdAt: string
+}
+
 export class NexoDB extends Dexie {
   decks!: EntityTable<Deck, 'id'>
   cards!: EntityTable<Card, 'id'>
   reviews!: EntityTable<Review, 'id'>
   deleted!: EntityTable<Deleted, 'id'>
+  archive!: EntityTable<Archived, 'id'>
+  media!: EntityTable<Media, 'id'>
+  /** Só deste aparelho, como o papel de parede. */
+  local!: EntityTable<Omit<Media, 'createdAt'>, 'id'>
 
   constructor(name = 'nexo-sense') {
     super(name)
@@ -55,6 +73,7 @@ export class NexoDB extends Dexie {
     })
     // Só acrescenta uma tabela; as demais continuam iguais.
     this.version(2).stores({ deleted: 'id' })
+    this.version(3).stores({ archive: 'id, reviewedAt', media: 'id', local: 'id' })
   }
 }
 

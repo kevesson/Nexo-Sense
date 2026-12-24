@@ -1,10 +1,15 @@
 import { useState } from 'react'
+import { db } from '../db'
+import { language, languageNames, t, type Language } from '../i18n'
+import { prepareFile } from '../media'
 import { durationLabel, durations, loadSettings, saveSettings, textSizes, type Settings } from '../settings'
 import { themes, type Theme } from '../theme'
+import { applyWallpaper, loadWallpaper, wallpapers, type Wallpaper } from '../wallpaper'
 
 interface Props {
   theme: Theme
   onTheme: (theme: Theme) => void
+  onLanguage: (language: Language) => void
 }
 
 function Toggle(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
@@ -16,22 +21,50 @@ function Toggle(props: { label: string; checked: boolean; onChange: (checked: bo
   )
 }
 
-export function SettingsView({ theme, onTheme }: Props) {
+export function SettingsView({ theme, onTheme, onLanguage }: Props) {
   const [settings, setSettings] = useState(loadSettings)
   const [newPerDay, setNewPerDay] = useState(String(settings.newPerDay))
+  const [wallpaper, setWallpaper] = useState(loadWallpaper)
+  const [problem, setProblem] = useState('')
+
+  async function choose(next: Wallpaper, file?: File) {
+    setProblem('')
+    try {
+      if (file && !file.type.startsWith('image/')) throw new Error(t('Não consegui abrir este arquivo.'))
+      await applyWallpaper(db, next, file && (await prepareFile(file, 1920)))
+      setWallpaper(next)
+    } catch (e) {
+      setProblem((e as Error).message)
+    }
+  }
+
   function update(change: Parameters<typeof saveSettings>[0]) {
     setSettings(saveSettings(change))
   }
 
   return (
     <main className="narrow">
-      <a href="#/">← Início</a>
-      <h1>Ajustes</h1>
+      <a href="#/">{t('← Início')}</a>
+      <h1>{t('Ajustes')}</h1>
 
       <section className="fields">
-        <h2>Estudo</h2>
+        <h2>{t('Idioma')}</h2>
         <label>
-          Cards novos por dia
+          {t('Idioma do app')}
+          <select value={language()} onChange={(e) => onLanguage(e.target.value as Language)}>
+            {Object.entries(languageNames).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className="fields">
+        <h2>{t('Estudo')}</h2>
+        <label>
+          {t('Cards novos por dia')}
           <input
             type="number"
             min={0}
@@ -46,7 +79,7 @@ export function SettingsView({ theme, onTheme }: Props) {
           />
         </label>
         <label>
-          Duração da sessão
+          {t('Duração da sessão')}
           <select value={settings.minutes} onChange={(e) => update({ minutes: Number(e.target.value) })}>
             {durations.map((d) => (
               <option key={d} value={d}>
@@ -58,40 +91,75 @@ export function SettingsView({ theme, onTheme }: Props) {
       </section>
 
       <section className="fields">
-        <h2>Modo Foco</h2>
+        <h2>{t('Modo Foco')}</h2>
         <label>
-          Tamanho do texto dos cards
+          {t('Tamanho do texto dos cards')}
           <select
             value={settings.textSize}
             onChange={(e) => update({ textSize: e.target.value as Settings['textSize'] })}
           >
-            {textSizes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+            {textSizes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {t(s.label)}
               </option>
             ))}
           </select>
         </label>
-        <Toggle label="Ler os cards em voz alta ao abrir" checked={settings.autoSpeak} onChange={(autoSpeak) => update({ autoSpeak })} />
-        <Toggle label="Sons ao responder" checked={settings.sounds} onChange={(sounds) => update({ sounds })} />
-        <Toggle label="Animações" checked={settings.animations} onChange={(animations) => update({ animations })} />
-        <p className="soft">Para ter áudio, abra um deck e escolha os idiomas em “Nome e áudio”.</p>
+        <Toggle label={t('Ler os cards em voz alta ao abrir')} checked={settings.autoSpeak} onChange={(autoSpeak) => update({ autoSpeak })} />
+        <Toggle label={t('Sons ao responder')} checked={settings.sounds} onChange={(sounds) => update({ sounds })} />
+        <Toggle label={t('Animações')} checked={settings.animations} onChange={(animations) => update({ animations })} />
+        <p className="soft">{t('Para ter áudio, abra um deck e escolha os idiomas em “Nome e áudio”.')}</p>
       </section>
 
-      <section>
-        <h2>Aparência</h2>
+      <section className="fields">
+        <h2>{t('Aparência')}</h2>
         <label>
-          Tema
+          {t('Tema')}
           <select value={theme} onChange={(e) => onTheme(e.target.value as Theme)}>
-            {themes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+            {themes.map((o) => (
+              <option key={o.id} value={o.id}>
+                {t(o.label)}
               </option>
             ))}
           </select>
         </label>
+        <fieldset className="wallpapers">
+          <legend>{t('Papel de parede')}</legend>
+          {wallpapers
+            .filter((w) => w.id !== 'custom')
+            .map((w) => (
+              <label key={w.id}>
+                <input
+                  type="radio"
+                  name="wallpaper"
+                  checked={wallpaper === w.id}
+                  onChange={() => void choose(w.id)}
+                />
+                <span className="swatch" data-wallpaper={w.id} />
+                {t(w.label)}
+              </label>
+            ))}
+          <label className="file">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void choose('custom', file)
+              }}
+            />
+            <span className="swatch" data-wallpaper="custom" data-on={wallpaper === 'custom' || undefined}>
+              +
+            </span>
+            {t('Minha imagem')}
+          </label>
+        </fieldset>
+        <p className="soft">{t('O papel de parede vale só neste aparelho.')}</p>
+        <p className="tip" role="alert">
+          {problem}
+        </p>
       </section>
-
     </main>
   )
 }

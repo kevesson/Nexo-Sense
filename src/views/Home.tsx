@@ -3,11 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { db } from '../db'
 import { createDeck } from '../decks'
 import { createDemoDeck } from '../demo'
+import { locale, t } from '../i18n'
 import { go } from '../router'
 import { durationLabel, durations, loadSettings, saveSettings } from '../settings'
 import { getBatch } from '../study'
+import { Heatmap, Today, useStats } from './Progress'
 
-export const countCards = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
+export const countCards = (n: number) => (n === 1 ? t('1 card') : t('{n} cards', { n }))
 
 export function Home() {
   const [name, setName] = useState('')
@@ -19,11 +21,12 @@ export function Home() {
     return {
       decks: decks
         .map((d, i) => ({ ...d, count: counts[i] }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+        .sort((a, b) => a.name.localeCompare(b.name, locale())),
       ready: batch.length > 0,
     }
   })
-  if (!data) return null
+  const stats = useStats()
+  if (!data || !stats) return null
 
   const { decks, ready } = data
   const hasCards = decks.some((d) => d.count > 0)
@@ -42,14 +45,14 @@ export function Home() {
   return (
     <main className="narrow">
       <section className="start">
-        <h1>Aprenda no seu ritmo.</h1>
+        <h1>{t('Aprenda no seu ritmo.')}</h1>
         {ready ? (
           <>
             <a className="button primary big" href="#/estudar">
-              Começar a estudar
+              {t('Começar a estudar')}
             </a>
             <label className="inline soft">
-              Duração
+              {t('Duração')}
               <select
                 value={minutes}
                 onChange={(e) => setMinutes(saveSettings({ minutes: Number(e.target.value) }).minutes)}
@@ -63,16 +66,17 @@ export function Home() {
             </label>
           </>
         ) : hasCards ? (
-          <p>Tudo pronto por hoje. Volte quando quiser.</p>
+          <p>{t('Tudo pronto por hoje. Volte quando quiser.')}</p>
         ) : decks.length ? (
-          <p>Abra um deck e adicione os primeiros cards.</p>
+          <p>{t('Abra um deck e adicione os primeiros cards.')}</p>
         ) : (
-          <p>Crie um deck para o assunto que você quer aprender.</p>
+          <p>{t('Crie um deck para o assunto que você quer aprender.')}</p>
         )}
+        {(hasCards || stats.studied > 0) && <Today stats={stats} />}
       </section>
 
       <section>
-        {decks.length > 0 && <h2>Seus decks</h2>}
+        {decks.length > 0 && <h2>{t('Seus decks')}</h2>}
         <ul className="list">
           {decks.map((d) => (
             <li key={d.id}>
@@ -85,26 +89,28 @@ export function Home() {
         </ul>
         <form className="row" onSubmit={submit}>
           <label className="grow">
-            Novo deck
+            {t('Novo deck')}
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Inglês"
+              placeholder={t('Ex.: Inglês')}
               maxLength={80}
             />
           </label>
           <button className={decks.length ? '' : 'primary'} disabled={!name.trim()}>
-            Criar deck
+            {t('Criar deck')}
           </button>
         </form>
         {!decks.length && (
           <p>
             <button type="button" onClick={() => open(() => createDemoDeck(db))}>
-              Experimentar com um deck de exemplo
+              {t('Experimentar com um deck de exemplo')}
             </button>
           </p>
         )}
       </section>
+
+      {(hasCards || stats.studied > 0) && <Heatmap stats={stats} />}
     </main>
   )
 }

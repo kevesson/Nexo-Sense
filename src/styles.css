@@ -605,3 +605,320 @@ mark {
 .actions + .panel {
   margin-top: 1rem;
 }
+
+/* Verdes com contraste AA sobre o fundo de cada tema. */
+:root {
+  --good: #1a7a3c;
+  --heat: 26 122 60;
+}
+
+:root[data-theme='dark'] {
+  --good: #5fd68b;
+  --heat: 95 214 139;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    --good: #5fd68b;
+    --heat: 95 214 139;
+  }
+}
+
+:root[data-theme='calm'] {
+  --good: #3c6b4c;
+  --heat: 60 107 76;
+}
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  margin: 1.5rem 0 0;
+}
+
+.today.done {
+  color: var(--good);
+}
+
+.months,
+.heatmap {
+  display: grid;
+  gap: 3px;
+  max-width: 28rem;
+}
+
+.months {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  margin-bottom: 0.25rem;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+}
+
+.months span {
+  width: 0;
+  white-space: nowrap;
+}
+
+.heatmap {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+
+.heatmap span {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.heatmap [data-level='1'] {
+  background: rgb(var(--heat) / 0.35);
+}
+
+.heatmap [data-level='2'] {
+  background: rgb(var(--heat) / 0.55);
+}
+
+.heatmap [data-level='3'] {
+  background: rgb(var(--heat) / 0.78);
+}
+
+.heatmap [data-level='4'] {
+  background: rgb(var(--heat));
+}
+
+.heatmap [data-today] {
+  outline: 2px solid var(--text-soft);
+}
+
+.media {
+  display: block;
+  max-width: 100%;
+  max-height: 45dvh;
+  margin: 0 auto 1rem;
+  border-radius: 0.75rem;
+}
+
+.media.small {
+  max-height: 5rem;
+  max-width: 9rem;
+  margin: 0;
+  border-radius: 0.5rem;
+}
+
+.media-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.media-tools .media:not(.small) {
+  width: 100%;
+  max-height: 14rem;
+  margin: 0.25rem 0;
+  object-fit: contain;
+  object-position: left;
+}
+
+.media-tools .button,
+.media-tools button {
+  padding-inline: 0.5rem;
+  color: var(--action);
+}
+
+.media-missing {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.file {
+  position: relative;
+}
+
+.capture {
+  width: min(60rem, calc(100% - 2rem));
+}
+
+.capture video,
+.capture canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  margin: 0 auto;
+  border-radius: 0.5rem;
+}
+
+.capture [hidden] {
+  display: none;
+}
+
+.crop {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.crop-area {
+  position: absolute;
+  border: 2px solid var(--action);
+  box-shadow: 0 0 0 100vmax rgb(16 21 34 / 0.45);
+  clip-path: none;
+  pointer-events: none;
+}
+
+.crop {
+  overflow: hidden;
+}
+
+/* Papel de parede: as cores se misturam ao fundo do tema, e o texto fica sempre sobre um painel. */
+[data-wallpaper='nexo'] {
+  --wallpaper: linear-gradient(135deg, color-mix(in srgb, #22b8f0 45%, var(--bg)), color-mix(in srgb, #7b3ff2 45%, var(--bg)));
+}
+
+[data-wallpaper='sea'] {
+  --wallpaper: linear-gradient(160deg, color-mix(in srgb, #1fa2a6 45%, var(--bg)), color-mix(in srgb, #2868e8 40%, var(--bg)));
+}
+
+[data-wallpaper='sunset'] {
+  --wallpaper: linear-gradient(160deg, color-mix(in srgb, #f59a4a 50%, var(--bg)), color-mix(in srgb, #d9508a 45%, var(--bg)));
+}
+
+[data-wallpaper='forest'] {
+  --wallpaper: linear-gradient(160deg, color-mix(in srgb, #7fb069 50%, var(--bg)), color-mix(in srgb, #1f6b4a 50%, var(--bg)));
+}
+
+[data-wallpaper='dots'] {
+  --wallpaper: radial-gradient(color-mix(in srgb, var(--action) 45%, var(--bg)) 1.5px, var(--bg) 2px) 0 0 / 22px 22px;
+}
+
+html[data-wallpaper]:not([data-wallpaper='none']) body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--wallpaper);
+}
+
+html[data-wallpaper='custom'] body::before {
+  background-position: center;
+  background-size: cover;
+}
+
+html[data-wallpaper]:not([data-wallpaper='none']) :is(.header, .narrow, .study) {
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
+}
+
+html[data-wallpaper]:not([data-wallpaper='none']) .page .narrow {
+  width: min(44rem, calc(100% - 2rem));
+  margin-block: 1.5rem;
+  border-radius: 1rem;
+}
+
+.wallpapers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wallpapers legend {
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+.wallpapers label {
+  position: relative;
+  justify-items: center;
+  width: 6rem;
+  font-size: 0.875rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.wallpapers input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 3.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.625rem;
+  background: var(--wallpaper, var(--bg));
+  font-size: 1.5rem;
+}
+
+.swatch[data-wallpaper='none'] {
+  --wallpaper: var(--bg);
+}
+
+.swatch[data-wallpaper='custom']:not([data-on]) {
+  --wallpaper: var(--bg);
+}
+
+.swatch[data-wallpaper='custom'] {
+  background-position: center;
+  background-size: cover;
+}
+
+.wallpapers input:checked + .swatch,
+.swatch[data-on] {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+.wallpapers input:focus-visible + .swatch {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.video-thumb {
+  position: relative;
+  width: 8rem;
+  height: 4.5rem;
+  background: #101522;
+  overflow: hidden;
+}
+
+.video-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-thumb::after {
+  content: '▶\FE0E';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  text-shadow: 0 0 6px #000000;
+}
+
+@media (max-width: 30rem) {
+  .card-row .texts {
+    flex-basis: 100%;
+  }
+}

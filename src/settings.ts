@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 const KEY = 'nexo-sense:settings'
 
 /** 0 é a sessão livre, sem limite de tempo. */
@@ -8,7 +10,8 @@ export const textSizes = [
   { id: 'huge', label: 'Muito grande' },
 ] as const
 
-export const durationLabel = (minutes: number) => (minutes ? `${minutes} minutos` : 'Livre, sem tempo')
+export const durationLabel = (minutes: number) => 
+  minutes ? t('{n} minutos', { n: minutes }) : t('Livre, sem tempo')
 
 export interface Settings {
   newPerDay: number

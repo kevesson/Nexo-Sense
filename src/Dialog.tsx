@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { t } from './i18n'
 
 interface Props {
   title: string
@@ -21,7 +22,7 @@ export function Dialog({ title, children, confirm, danger, onConfirm, onClose }:
       {children}
       <div className="actions">
         <button type="button" onClick={onClose} autoFocus>
-          Cancelar
+          {t('Cancelar')}
         </button>
         <button type="button" className={danger ? 'danger' : 'primary'} onClick={onConfirm}>
           {confirm}

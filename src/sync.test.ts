@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { exportBackup, restoreBackup } from './backup'
 import { NexoDB } from './db'
 import { addCards, createDeck, deleteCard, deleteDeck, editCard } from './decks'
+import { cleanMedia, saveMedia } from './media'
 import { answer } from './study'
 import { syncOnce } from './sync'
 import { cleanCode, decrypt, encrypt, newCode, openVault } from './vault'
@@ -11,8 +12,10 @@ let mac: NexoDB
 let phone: NexoDB
 let code: string
 let rows: Map<string, { version: number; data: string }>
-let beforePatch: (() => Promise<void>) | undefined
+let beforePatch: (() => Promise<unknown>) | undefined
 let writes: number
+let files: Map<string, { id: string; part: number; parts: number; data: string; created_at: string }>
+let mediaStatus: number
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -22,11 +25,28 @@ beforeEach(() => {
   code = newCode()
   rows = new Map()
   writes = 0
+  files = new Map()
+  mediaStatus = 200
   beforePatch = undefined
   // Nuvem de mentira com as mesmas regras de versão do banco.
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const id = (init.headers as Record<string, string>)['x-vault']
     const body = init.body ? JSON.parse(init.body as string) : undefined
+    if (url.includes('/vault_media')) {
+      if (mediaStatus !== 200) return reply({}, mediaStatus)
+      if (init.method === 'POST') {
+        if (files.has(`${body.id}/${body.part}`)) return reply({}, 409)
+        files.set(`${body.id}/${body.part}`, { ...body, created_at: new Date().toISOString() })
+        return reply([{ id: body.id }], 201)
+      }
+      if (init.method === 'DELETE') {
+        const ids = url.match(/in\.\((.*)\)/)![1].split(',')
+        for (const [key, f] of files) if (ids.includes(f.id)) files.delete(key)
+        return reply([])
+      }
+      const one = url.match(/&id=eq\.(.*)&part=eq\.(\d+)/)
+      return reply(one ? [files.get(`${one[1]}/${one[2]}`)] : [...files.values()])
+    }
     if (init.method === 'POST') {
       if (rows.has(id)) return reply({}, 409)
       writes++
@@ -136,4 +156,64 @@ test('o código aceita erros comuns, e só ele abre os dados', async () => {
   const data = await encrypt(vault.key, 'olá')
   expect(await decrypt(vault.key, data)).toBe('olá')
   await expect(decrypt((await openVault(newCode())).key, data)).rejects.toThrow()
+})
+
+test('imagens chegam ao outro aparelho, vão no backup e são apagadas sem uso', async () => {
+  const bytes = new Uint8Array(1_600_000).map((_, i) => i % 251)
+  const frontMedia = await saveMedia(mac, new Blob([bytes], { type: 'image/webp' }))
+  await addCards(mac, await createDeck(mac, 'D'), [{ front: '', back: 'gato', frontMedia }])
+  await both()
+  const got = (await phone.media.get(frontMedia))!
+  expect(got.type).toBe('image/webp')
+  expect(new Uint8Array(got.bytes)).toEqual(bytes)
+  expect(files.size).toBe(3)
+
+  // Envio interrompido há um tempo: refaz inteiro.
+  files.delete(`${frontMedia}/2`)
+  for (const f of files.values()) f.created_at = new Date(Date.now() - 3_600_000).toISOString()
+  await syncOnce(mac, code)
+  expect(files.size).toBe(3)
+
+  const file = await exportBackup(phone)
+  const fresh = new NexoDB(`fresh-${crypto.randomUUID()}`)
+  await restoreBackup(fresh, file)
+  expect(new Uint8Array((await fresh.media.get(frontMedia))!.bytes)).toEqual(bytes)
+
+  await later()
+  await deleteCard(mac, (await mac.cards.toArray())[0].id)
+  await syncOnce(mac, code)
+  expect(files.size).toBe(3) // recente: espera um dia
+  for (const f of files.values()) f.created_at = '2026-01-01T00:00:00Z'
+  await syncOnce(mac, code)
+  expect(files.size).toBe(0)
+  await cleanMedia(mac)
+  expect(await mac.media.count()).toBe(1)
+  await cleanMedia(mac, Date.now() + 2 * 3_600_000)
+  expect(await mac.media.count()).toBe(0)
+})
+
+test('dias estudados sobrevivem quando o card é excluído em outro aparelho', async () => {
+  await addCards(mac, await createDeck(mac, 'D'), [{ front: 'a', back: '1' }])
+  await both()
+  const [{ id }] = await mac.cards.toArray()
+  await answer(phone, id, true)
+  await later()
+  await deleteCard(mac, id)
+  await both()
+  for (const db of [mac, phone]) {
+    expect([await db.cards.count(), await db.reviews.count(), await db.archive.count()]).toEqual([0, 0, 1])
+  }
+})
+
+test('falha nas imagens vira aviso e não impede os cards', async () => {
+  const frontMedia = await saveMedia(mac, new Blob(['x'], { type: 'image/webp' }))
+  await addCards(mac, await createDeck(mac, 'D'), [{ front: 'a', back: '1', frontMedia }])
+  mediaStatus = 500
+  expect(await syncOnce(mac, code)).toContain('nuvem')
+  expect(await syncOnce(phone, code, true)).toContain('nuvem')
+  expect(await fronts(phone)).toEqual(['a'])
+  mediaStatus = 200
+  expect(await syncOnce(mac, code)).toBeUndefined()
+  expect(await syncOnce(phone, code)).toBeUndefined()
+  expect(await phone.media.count()).toBe(1)
 })

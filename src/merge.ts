@@ -1,11 +1,13 @@
 import type { Backup } from './backup'
-import type { Card, Deck, Deleted } from './db'
+import type { Archived, Card, Deck, Deleted } from './db'
+import { toArchived } from './decks'
 
 export interface Snapshot extends Backup {
   deleted: Deleted[]
+  archive: Archived[]
 }
 
-type Data = Pick<Snapshot, 'decks' | 'cards' | 'reviews' | 'deleted'>
+type Data = Pick<Snapshot, 'decks' | 'cards' | 'reviews' | 'deleted' | 'archive'>
 
 function union<T extends { id: string }>(local: T[], remote: T[], choose: (l: T, r: T) => T): T[] {
   const all = new Map(local.map((x) => [x.id, x]))
@@ -36,14 +38,17 @@ export function merge(local: Data, remote: Data): Data {
   const deckIds = new Set(decks.map((d) => d.id))
   const cards = union(local.cards, remote.cards, mergeCard).filter((c) => alive(c) && deckIds.has(c.deckId))
   const cardIds = new Set(cards.map((c) => c.id))
-  const reviews = union(local.reviews, remote.reviews, (l) => l).filter((r) => cardIds.has(r.cardId))
-  return { decks, cards, reviews, deleted }
+  const all = union(local.reviews, remote.reviews, (l) => l)
+  const reviews = all.filter((r) => cardIds.has(r.cardId))
+  const orphans = all.filter((r) => !cardIds.has(r.cardId)).map(toArchived)
+  const archive = union(union(local.archive, remote.archive, (l) => l), orphans, (l) => l)
+  return { decks, cards, reviews, deleted, archive }
 }
 
 /** Texto igual para conteúdo igual, seja qual for a ordem dos itens e dos campos. */
 export function canonical(data: Data): string {
   const sorted = (list: { id: string }[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1))
-  return JSON.stringify([data.decks, data.cards, data.reviews, data.deleted].map(sorted), (_key, value) =>
+  return JSON.stringify([data.decks, data.cards, data.reviews, data.deleted, data.archive].map(sorted), (_key, value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
       : value,

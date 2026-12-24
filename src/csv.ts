@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import { hasCloze, splitCloze } from './cloze'
 import type { CardText } from './decks'
+import { t } from './i18n'
 
 export interface ImportPreview {
   cards: CardText[]
@@ -14,6 +15,11 @@ const HEADERS = [
   ['pergunta', 'resposta'],
   ['question', 'answer'],
   ['palavra', 'tradução'],
+  ['word', 'translation'],
+  ['anverso', 'reverso'],
+  ['palabra', 'traducción'],
+  ['recto', 'verso'],
+  ['mot', 'traduction'],
 ]
 
 /** Excel no Windows costuma salvar em Windows-1252 ou UTF-16, não em UTF-8. */
@@ -60,10 +66,10 @@ export function parseCards(text: string, existing: CardText[], delimiter = ''): 
     const [front = '', back = ''] = cells
     if (i === 0 && HEADERS.some(([f, b]) => f === front.toLowerCase() && b === back.toLowerCase())) return
 
-    if (badQuotes.has(i)) preview.errors.push(`Linha ${i + 1}: aspas sem fechar.`)
-    else if (!front) preview.errors.push(`Linha ${i + 1}: falta a frente.`)
-    else if (!back && !hasCloze(front)) preview.errors.push(`Linha ${i + 1}: falta o verso.`)
-    else if (cells.slice(2).some(Boolean)) preview.errors.push(`Linha ${i + 1}: tem mais de duas colunas.`)
+    if (badQuotes.has(i)) preview.errors.push(t('Linha {n}: aspas sem fechar.', { n: i + 1 }))
+    else if (!front) preview.errors.push(t('Linha {n}: falta a frente.', { n: i + 1 }))
+    else if (!back && !hasCloze(front)) preview.errors.push(t('Linha {n}: falta o verso.', { n: i + 1 }))
+    else if (cells.slice(2).some(Boolean)) preview.errors.push(t('Linha {n}: tem mais de duas colunas.', { n: i + 1 }))
     else {
       for (const part of splitCloze(front)) {
         const card = { front: part, back }

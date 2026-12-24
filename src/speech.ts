@@ -10,7 +10,7 @@ export const languages = [
   { id: 'ja-JP', label: 'Japonês' },
   { id: 'ko-KR', label: 'Coreano' },
   { id: 'zh-CN', label: 'Chinês' },
-]
+] as const
 
 const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
 const normalize = (lang: string) => lang.replace('_', '-').toLowerCase()

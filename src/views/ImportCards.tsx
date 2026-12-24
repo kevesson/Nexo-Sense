@@ -3,6 +3,7 @@ import { ClozeText } from '../ClozeText'
 import { decodeText, ONE_COLUMN, parseCards } from '../csv'
 import { db } from '../db'
 import { addCards, type CardText } from '../decks'
+import { t } from '../i18n'
 import { countCards } from './Home'
 
 interface Props {
@@ -22,13 +23,13 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
 
   return (
     <section className="panel">
-      <h2>Importar cards</h2>
+      <h2>{t('Importar cards')}</h2>
       <p className="soft">
-        Duas colunas: frente e verso. Escolha um arquivo CSV ou TSV, ou cole o texto. Para criar uma lacuna, escreva a
-        resposta entre chaves duplas: {'I {{am}} learning.'}
+        {t('Duas colunas: frente e verso. Escolha um arquivo CSV ou TSV, ou cole o texto. Para criar uma lacuna, escreva a resposta entre chaves duplas:')}{' '}
+        {'I {{am}} learning.'}
       </p>
       <label>
-        Arquivo
+        {t('Arquivo')}
         <input
           type="file"
           accept=".csv,.tsv,.txt,text/csv,text/plain"
@@ -39,7 +40,7 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
         />
       </label>
       <label>
-        Ou cole aqui
+        {t('Ou cole aqui')}
         <textarea
           rows={5}
           value={text}
@@ -48,25 +49,25 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
         />
       </label>
       <label>
-        Separador
+        {t('Separador')}
         <select value={delimiter} onChange={(e) => setDelimiter(e.target.value)}>
-          <option value="">Detectar</option>
-          <option value=",">Vírgula</option>
-          <option value=";">Ponto e vírgula</option>
-          <option value={'\t'}>Tabulação</option>
-          <option value={ONE_COLUMN}>Nenhum, só uma coluna</option>
+          <option value="">{t('Detectar')}</option>
+          <option value=",">{t('Vírgula')}</option>
+          <option value=";">{t('Ponto e vírgula')}</option>
+          <option value={'\t'}>{t('Tabulação')}</option>
+          <option value={ONE_COLUMN}>{t('Nenhum, só uma coluna')}</option>
         </select>
       </label>
 
       {preview && (
         <div role="status">
-          <h3>Prévia</h3>
+          <h3>{t('Prévia')}</h3>
           {preview.cards.length > 0 && (
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Frente</th>
-                  <th scope="col">Verso</th>
+                  <th scope="col">{t('Frente')}</th>
+                  <th scope="col">{t('Verso')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -81,18 +82,18 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
               </tbody>
             </table>
           )}
-          {preview.cards.length > 5 && <p className="soft">E mais {preview.cards.length - 5}.</p>}
-          {preview.cards.length === 0 && <p>Nenhum card novo para importar.</p>}
-          {preview.duplicates > 0 && <p>Repetidos que serão ignorados: {preview.duplicates}.</p>}
+          {preview.cards.length > 5 && <p className="soft">{t('E mais {n}.', { n: preview.cards.length - 5 })}</p>}
+          {preview.cards.length === 0 && <p>{t('Nenhum card novo para importar.')}</p>}
+          {preview.duplicates > 0 && <p>{t('Repetidos que serão ignorados: {n}.', { n: preview.duplicates })}</p>}
           {preview.errors.length > 0 && (
             <>
-              <p>Linhas que ficarão de fora: {preview.errors.length}.</p>
+              <p>{t('Linhas que ficarão de fora: {n}.', { n: preview.errors.length })}</p>
               <ul>
                 {preview.errors.slice(0, 10).map((e) => (
                   <li key={e}>{e}</li>
                 ))}
               </ul>
-              {preview.errors.length > 10 && <p className="soft">E mais {preview.errors.length - 10}.</p>}
+              {preview.errors.length > 10 && <p className="soft">{t('E mais {n}.', { n: preview.errors.length - 10 })}</p>}
             </>
           )}
         </div>
@@ -112,9 +113,9 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
             }
           }}
         >
-          {preview?.cards.length ? `Importar ${countCards(preview.cards.length)}` : 'Importar'}
+          {preview?.cards.length ? `${t('Importar')} ${countCards(preview.cards.length)}` : t('Importar')}
         </button>
-        <button onClick={onDone}>Cancelar</button>
+        <button onClick={onDone}>{t('Cancelar')}</button>
       </div>
     </section>
   )
