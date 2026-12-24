@@ -75,9 +75,11 @@ export function buildShape(): Shape {
     if (tries % 4000 === 3999) gap *= 0.92
     const x = next() * 600
     const y = next() * 600
+    // Do teste mais barato ao mais caro: são milhares de tentativas.
     if (!inside(x, y)) continue
+    if (found.some((n) => (n.x + 300 - x) ** 2 + (n.y + 290 - y) ** 2 < gap * gap)) continue
     const depth = edgeDistance(x, y)
-    if (depth < 5 || found.some((n) => Math.hypot(n.x + 300 - x, n.y + 290 - y) < gap)) continue
+    if (depth < 5) continue
     found.push({
       x: x - 300,
       y: y - 290,

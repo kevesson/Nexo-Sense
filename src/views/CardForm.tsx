@@ -10,6 +10,8 @@ import { askScreen, canCapture, Capture } from './Capture'
 interface Props {
   initial?: CardText
   submit: string
+  /** A frente já vem pronta: começa pelo verso. */
+  startAtBack?: boolean
   onSave: (text: CardText) => Promise<void>
   onCancel?: () => void
 }
@@ -17,7 +19,7 @@ interface Props {
 type Side = 'front' | 'back'
 type Draft = Partial<Record<Side, string | Blob>>
 
-export function CardForm({ initial, submit, onSave, onCancel }: Props) {
+export function CardForm({ initial, submit, startAtBack, onSave, onCancel }: Props) {
   const [front, setFront] = useState(initial?.front ?? '')
   const [back, setBack] = useState(initial?.back ?? '')
   const [media, setMedia] = useState<Draft>({ front: initial?.frontMedia, back: initial?.backMedia })
@@ -135,11 +137,11 @@ export function CardForm({ initial, submit, onSave, onCancel }: Props) {
             {t('Frente')}
             <textarea
               ref={first}
-              rows={2}
+              rows={startAtBack ? 4 : 2}
               value={front}
               onChange={(e) => setFront(e.target.value)}
               onPaste={(e) => paste('front', e)}
-              autoFocus={!!initial}
+              autoFocus={!!initial && !startAtBack}
             />
           </label>
           {tools('front')}
@@ -147,7 +149,13 @@ export function CardForm({ initial, submit, onSave, onCancel }: Props) {
         <div>
           <label>
             {cloze ? t('Verso (opcional)') : t('Verso')}
-            <textarea rows={2} value={back} onChange={(e) => setBack(e.target.value)} onPaste={(e) => paste('back', e)} />
+            <textarea
+              rows={2}
+              value={back}
+              onChange={(e) => setBack(e.target.value)}
+              onPaste={(e) => paste('back', e)}
+              autoFocus={startAtBack}
+            />
           </label>
           {tools('back')}
         </div>

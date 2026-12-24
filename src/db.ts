@@ -20,6 +20,8 @@ export interface Card {
   /** Imagem ou vídeo de cada lado: id na tabela `media`. */
   frontMedia?: string
   backMedia?: string
+  /** Palavra de um texto, como `en:house`. */
+  word?: string
   /** Próxima revisão, copiada de `fsrs.due` para busca rápida. */
   due: string
   fsrs: FsrsState
@@ -53,6 +55,23 @@ export interface Media {
   createdAt: string
 }
 
+export interface StudyText {
+  id: string
+  title: string
+  /** Idioma do texto, como `en-US`. */
+  lang: string
+  body: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Palavra marcada por você. O id é `idioma:palavra`, igual em todos os aparelhos. */
+export interface Word {
+  id: string
+  known: boolean
+  updatedAt: string
+}
+
 export class NexoDB extends Dexie {
   decks!: EntityTable<Deck, 'id'>
   cards!: EntityTable<Card, 'id'>
@@ -60,6 +79,8 @@ export class NexoDB extends Dexie {
   deleted!: EntityTable<Deleted, 'id'>
   archive!: EntityTable<Archived, 'id'>
   media!: EntityTable<Media, 'id'>
+  texts!: EntityTable<StudyText, 'id'>
+  words!: EntityTable<Word, 'id'>
   /** Só deste aparelho, como o papel de parede. */
   local!: EntityTable<Omit<Media, 'createdAt'>, 'id'>
 
@@ -74,6 +95,7 @@ export class NexoDB extends Dexie {
     // Só acrescenta uma tabela; as demais continuam iguais.
     this.version(2).stores({ deleted: 'id' })
     this.version(3).stores({ archive: 'id, reviewedAt', media: 'id', local: 'id' })
+    this.version(4).stores({ texts: 'id', words: 'id' })
   }
 }
 

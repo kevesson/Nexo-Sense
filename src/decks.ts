@@ -6,6 +6,7 @@ export interface CardText {
   back: string
   frontMedia?: string
   backMedia?: string
+  word?: string
 }
 
 export async function createDeck(db: NexoDB, name: string, now = new Date()): Promise<string> {
@@ -59,6 +60,7 @@ export async function addCards(db: NexoDB, deckId: string, texts: CardText[], no
       back: text.back.trim(),
       frontMedia: text.frontMedia,
       backMedia: text.backMedia,
+      word: text.word,
       due: iso,
       fsrs: createEmptyCard(at),
       createdAt: iso,

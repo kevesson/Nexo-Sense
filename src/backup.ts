@@ -1,4 +1,4 @@
-import type { Archived, Card, Deck, Deleted, NexoDB, Review } from './db'
+import type { Archived, Card, Deck, Deleted, NexoDB, Review, StudyText, Word } from './db'
 import { t } from './i18n'
 import { fromBase64, toBase64, usedMedia } from './media'
 
@@ -15,11 +15,13 @@ export interface Backup {
   deleted?: Deleted[]
   /** Ausentes em backups de versões anteriores. */
   archive?: Archived[]
+  texts?: StudyText[]
+  words?: Word[]
   media?: { id: string; type: string; data: string }[]
 }
 
 export async function takeSnapshot(db: NexoDB) {
-  return db.transaction('r', [db.decks, db.cards, db.reviews, db.deleted, db.archive], async () => ({
+  return db.transaction('r', [db.decks, db.cards, db.reviews, db.deleted, db.archive, db.texts, db.words], async () => ({
     app: 'nexo-sense' as const,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -28,6 +30,8 @@ export async function takeSnapshot(db: NexoDB) {
     reviews: await db.reviews.toArray(),
     deleted: await db.deleted.toArray(),
     archive: await db.archive.toArray(),
+    texts: await db.texts.toArray(),
+    words: await db.words.toArray(),
   }))
 }
 
@@ -43,11 +47,13 @@ export async function exportBackup(db: NexoDB): Promise<string> {
 const isText = (v: unknown) => typeof v === 'string'
 const isDate = (v: unknown) => isText(v) && !Number.isNaN(Date.parse(v as string))
 
-function isComplete({ decks, cards, reviews, deleted = [], archive = [], media = [] }: Backup): boolean {
+function isComplete({ decks, cards, reviews, deleted = [], archive = [], media = [], texts = [], words = [] }: Backup): boolean {
   const deckIds = new Set(decks.map((d) => d?.id))
   const cardIds = new Set(cards.map((c) => c?.id))
   return (
-    [deleted, archive, media].every(Array.isArray) &&
+    [deleted, archive, media, texts, words].every(Array.isArray) &&
+    texts.every((x) => [x?.id, x?.title, x?.lang, x?.body, x?.updatedAt].every(isText)) &&
+    words.every((w) => isText(w?.id) && typeof w.known === 'boolean' && isText(w.updatedAt)) &&
     archive.every((r) => isText(r?.id) && isText(r.cardId) && isDate(r.reviewedAt)) &&
     media.every((m) => isText(m?.id) && isText(m.type) && isText(m.data)) &&
     deleted.every((d) => isText(d?.id) && isDate(d.deletedAt)) &&
@@ -103,7 +109,7 @@ export async function restoreBackup(db: NexoDB, text: string, asNewest = false):
   const backup = parseBackup(text)
   if (asNewest) {
     const updatedAt = new Date().toISOString()
-    for (const item of [...backup.decks, ...backup.cards]) item.updatedAt = updatedAt
+    for (const item of [...backup.decks, ...backup.cards, ...(backup.texts ?? []), ...(backup.words ?? [])]) item.updatedAt = updatedAt
   }
   const createdAt = new Date().toISOString()
   const media = (backup.media ?? []).map(({ id, type, data }) => ({
@@ -112,12 +118,18 @@ export async function restoreBackup(db: NexoDB, text: string, asNewest = false):
     bytes: fromBase64(data).buffer,
     createdAt,
   }))
-  await db.transaction('rw', [db.decks, db.cards, db.reviews, db.deleted, db.archive, db.media], async () => {
+  await db.transaction('rw', [db.decks, db.cards, db.reviews, db.deleted, db.archive, db.media, db.texts, db.words], async () => {
     await Promise.all([db.decks, db.cards, db.reviews, db.deleted, db.archive].map((table) => table.clear()))
     await db.decks.bulkAdd(backup.decks)
     await db.cards.bulkAdd(backup.cards)
     await db.reviews.bulkAdd(backup.reviews)
     await db.archive.bulkAdd(backup.archive ?? [])
+    // Backups antigos não conheciam textos: nesse caso, os atuais ficam.
+    if (backup.texts && backup.words) {
+      await Promise.all([db.texts.clear(), db.words.clear()])
+      await db.texts.bulkAdd(backup.texts)
+      await db.words.bulkAdd(backup.words)
+    }
     // As imagens atuais sem uso somem depois, na limpeza.
     await db.media.bulkPut(media)
   })

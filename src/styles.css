@@ -785,9 +785,10 @@ mark {
 
 .brain {
   display: block;
-  width: min(21rem, 82%);
+  /* O maior possível, sem empurrar o botão de estudar para fora da tela. */
+  width: clamp(14rem, min(38rem, 100dvh - 15rem), 100%);
   aspect-ratio: 1;
-  margin: 0 auto 0.5rem;
+  margin: 0 auto 0.75rem;
 }
 
 .answers small {
@@ -1065,5 +1066,99 @@ html[data-wallpaper]:not([data-wallpaper='none']) .page .narrow {
 @media (max-width: 30rem) {
   .card-row .texts {
     flex-basis: 100%;
+  }
+}
+
+/* Leitura: a cor nunca é o único sinal. Nova tem fundo; em estudo, sublinhado. */
+.reading {
+  margin: 1.5rem 0;
+  font-size: 1.25rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.reading p {
+  margin: 0 0 1rem;
+}
+
+.word {
+  display: inline;
+  min-height: 0;
+  padding: 0.1em 0.15em;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.word[data-status='new'] {
+  background: color-mix(in srgb, var(--action) 16%, transparent);
+}
+
+.word[data-status='studying'] {
+  text-decoration: underline 0.15em #d98a1f;
+  text-underline-offset: 0.25em;
+}
+
+button.word:hover {
+  background: color-mix(in srgb, var(--action) 30%, transparent);
+}
+
+.word-legend,
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+
+.pager {
+  justify-content: center;
+}
+
+.text-link {
+  flex-wrap: wrap;
+}
+
+.text-link span {
+  flex: 0 1 auto;
+}
+
+.word-panel {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+.word-panel .panel,
+.word-panel .word-deck {
+  margin: 1rem 0;
+}
+
+.word-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.word-top h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.word-top button {
+  margin-left: auto;
+}
+
+/* No celular, os três links do topo cabem em uma linha. */
+@media (max-width: 30rem) {
+  .header-links {
+    gap: 0;
+    margin-left: -0.6rem;
+  }
+
+  .header-links .quiet {
+    padding-inline: 0.6rem;
   }
 }

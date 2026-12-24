@@ -36,7 +36,7 @@ export function Brain({ cards }: { cards: number }) {
       const c = draw!
       const s = time / 1000
       const grown = shown / LINKS
-      const scale = (canvas.width / 640) * (0.88 + 0.12 * grown) * (1 + Math.sin(s * 0.9) * 0.012)
+      const scale = (canvas.width / 620) * (0.95 + 0.05 * grown) * (1 + Math.sin(s * 0.9) * 0.012)
       const angle = Math.sin(s * 0.4) * 0.45
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
       const place = (n: Node) => {

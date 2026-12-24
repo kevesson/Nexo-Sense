@@ -13,6 +13,8 @@ import { DeckView } from './views/DeckView'
 import { Home } from './views/Home'
 import { SettingsView } from './views/SettingsView'
 import { Study } from './views/Study'
+import { TextReader } from './views/TextReader'
+import { Texts } from './views/Texts'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
@@ -50,6 +52,9 @@ export function App() {
             <SyncIcon spinning={sync.busy} />
             {t('Backup')}
           </a>
+          <a className="button quiet" href="#/textos">
+            {t('Textos')}
+          </a>
           <a className="button quiet" href="#/ajustes">
             {t('Ajustes')}
           </a>
@@ -57,6 +62,10 @@ export function App() {
       </header>
       {page === 'deck' && id ? (
         <DeckView key={id} id={id} />
+      ) : page === 'textos' ? (
+        <Texts />
+      ) : page === 'texto' && id ? (
+        <TextReader key={id} id={id} />
       ) : page === 'backup' ? (
         <BackupView />
       ) : page === 'ajustes' ? (

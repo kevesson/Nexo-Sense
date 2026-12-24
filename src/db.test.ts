@@ -19,5 +19,5 @@ test('quem já usava a versão 1 do banco não perde nada ao atualizar', async (
   expect((await db.decks.get('d'))!.name).toBe('Meu deck')
   expect(await db.cards.where('deckId').equals('d').count()).toBe(1)
   expect(await db.reviews.count()).toBe(1)
-  expect(await db.deleted.count()).toBe(0)
+  expect([await db.deleted.count(), await db.texts.count(), await db.words.count()]).toEqual([0, 0, 0])
 })

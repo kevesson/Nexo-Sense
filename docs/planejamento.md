@@ -202,9 +202,9 @@ Cada fase só começa quando a anterior estiver funcionando e em uso.
 
 ### Fase 3: idiomas
 
-- [ ] Colar textos e legendas
-- [ ] Criar card tocando na palavra
-- [ ] Destacar e contar palavras conhecidas
+- [x] Colar textos e legendas
+- [x] Criar card tocando na palavra
+- [x] Destacar e contar palavras conhecidas (14 dias no Fácil ou marcação manual)
 - [ ] Ditado e prática de fala
 - [ ] Imagens nos cards
 

@@ -6,6 +6,7 @@ import { addCards, createDeck, deleteCard, deleteDeck, editCard } from './decks'
 import { cleanMedia, saveMedia } from './media'
 import { answer } from './study'
 import { syncOnce } from './sync'
+import { deleteText, markWords, saveText } from './texts'
 import { cleanCode, decrypt, encrypt, newCode, openVault } from './vault'
 
 let mac: NexoDB
@@ -216,4 +217,32 @@ test('falha nas imagens vira aviso e não impede os cards', async () => {
   expect(await syncOnce(mac, code)).toBeUndefined()
   expect(await syncOnce(phone, code)).toBeUndefined()
   expect(await phone.media.count()).toBe(1)
+})
+
+test('textos e palavras chegam ao outro aparelho, e um app antigo não os apaga', async () => {
+  const id = await saveText(mac, { title: 'T', lang: 'en-US', body: 'Hello world' })
+  await saveText(phone, { title: 'P', lang: 'en-US', body: 'Bye' })
+  await markWords(mac, 'en-US', ['hello'], true)
+  await both()
+  expect((await phone.texts.toArray()).map((x) => x.title).sort()).toEqual(['P', 'T'])
+  await later()
+  await markWords(phone, 'en-US', ['hello'], false)
+  await syncOnce(phone, code)
+  await syncOnce(mac, code)
+  expect((await mac.words.get('en:hello'))!.known).toBe(false)
+
+  // O app antigo regrava a nuvem sem conhecer textos e palavras.
+  const vault = await openVault(code)
+  const row = [...rows.values()][0]
+  const data = JSON.parse(await decrypt(vault.key, row.data))
+  delete data.texts
+  delete data.words
+  rows.set(vault.id, { version: row.version + 1, data: await encrypt(vault.key, JSON.stringify(data)) })
+  await both()
+  expect([await mac.texts.count(), await phone.texts.count(), await phone.words.count()]).toEqual([2, 2, 1])
+
+  await later()
+  await deleteText(mac, id)
+  await both()
+  expect((await phone.texts.toArray()).map((x) => x.title)).toEqual(['P'])
 })

@@ -4,7 +4,7 @@ import { BACKUP_VERSION, parseBackup, takeSnapshot } from './backup'
 import { db as appDb, type NexoDB } from './db'
 import { t } from './i18n'
 import { cleanMedia, usedMedia } from './media'
-import { canonical, merge, type Snapshot } from './merge'
+import { canonical, merge, TABLES, type Snapshot } from './merge'
 import {
   cleanCode,
   downloadMedia,
@@ -23,16 +23,16 @@ const KEY = 'nexo-sense:sync'
 function parseRemote(text: string): Snapshot {
   if (JSON.parse(text).version > BACKUP_VERSION) throw new Error(t('Atualize o app neste aparelho para sincronizar.'))
   const data = parseBackup(text)
-  return { ...data, deleted: data.deleted ?? [], archive: data.archive ?? [] }
+  return { ...data, deleted: data.deleted ?? [], archive: data.archive ?? [], texts: data.texts ?? [], words: data.words ?? [] }
 }
 
 /** Lê, junta e grava de uma vez, para não perder uma resposta dada no meio. */
 async function mergeInto(db: NexoDB, remote?: Snapshot): Promise<Snapshot> {
-  return db.transaction('rw', [db.decks, db.cards, db.reviews, db.deleted, db.archive], async () => {
+  return db.transaction('rw', TABLES.map((name) => db.table(name)), async () => {
     const local = await takeSnapshot(db)
     if (!remote) return local
     const merged = merge(local, remote)
-    for (const name of ['decks', 'cards', 'reviews', 'deleted', 'archive'] as const) {
+    for (const name of TABLES) {
       const before = new Set<unknown>(local[name])
       const kept = new Set(merged[name].map((x) => x.id))
       const changed = merged[name].filter((x) => !before.has(x))
