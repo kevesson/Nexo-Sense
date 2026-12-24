@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Card as FsrsState, Grade, State } from 'ts-fsrs'
 
-// Datas em ISO 8601 (UTC). IDs em UUID, para permitir sincronizar no futuro.
+// Datas em ISO 8601 (UTC). IDs em UUID, para sincronizar sem conflito.
 export interface Deck {
   id: string
   name: string
@@ -33,19 +33,28 @@ export interface Review {
   reviewedAt: string
 }
 
+/** Marca do que foi excluído, para a exclusão chegar aos outros aparelhos. */
+export interface Deleted {
+  id: string
+  deletedAt: string
+}
+
 export class NexoDB extends Dexie {
   decks!: EntityTable<Deck, 'id'>
   cards!: EntityTable<Card, 'id'>
   reviews!: EntityTable<Review, 'id'>
+  deleted!: EntityTable<Deleted, 'id'>
 
   constructor(name = 'nexo-sense') {
     super(name)
-    // Nunca editar uma versão já publicada: criar version(2) com upgrade().
+    // Nunca editar uma versão já publicada: criar a próxima.
     this.version(1).stores({
       decks: 'id',
       cards: 'id, deckId, due, [deckId+due]',
       reviews: 'id, cardId, reviewedAt',
     })
+    // Só acrescenta uma tabela; as demais continuam iguais.
+    this.version(2).stores({ deleted: 'id' })
   }
 }
 

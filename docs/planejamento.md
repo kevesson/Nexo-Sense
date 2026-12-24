@@ -11,7 +11,7 @@
 App de flashcards com repetição espaçada, inspirado no Anki, mais simples de começar e de continuar. Pensado para quem tem TDAH, sem se limitar a esse público: idiomas, faculdade, concursos ou qualquer assunto.
 
 - **Onde roda:** no navegador, instalável no celular e no PC.
-- **Conta:** sem login. Os dados ficam no aparelho de cada pessoa.
+- **Conta:** sem login. Os dados ficam no aparelho de cada pessoa. Desde 24/12/2026, há sincronização opcional por código secreto, com dados criptografados.
 - **Custo inicial:** zero de hospedagem.
 - **Primeira meta:** usar por 14 dias, ou quase, antes de criar funções novas.
 

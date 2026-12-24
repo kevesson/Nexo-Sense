@@ -22,12 +22,18 @@ export async function editDeck(db: NexoDB, id: string, deck: Pick<Deck, 'name' |
   })
 }
 
+function markDeleted(db: NexoDB, ids: string[]) {
+  const deletedAt = new Date().toISOString()
+  return db.deleted.bulkPut(ids.map((id) => ({ id, deletedAt })))
+}
+
 export async function deleteDeck(db: NexoDB, id: string) {
-  await db.transaction('rw', db.decks, db.cards, db.reviews, async () => {
+  await db.transaction('rw', db.decks, db.cards, db.reviews, db.deleted, async () => {
     const cardIds = await db.cards.where('deckId').equals(id).primaryKeys()
     await db.reviews.where('cardId').anyOf(cardIds).delete()
     await db.cards.bulkDelete(cardIds)
     await db.decks.delete(id)
+    await markDeleted(db, [id, ...cardIds])
   })
 }
 
@@ -60,8 +66,9 @@ export async function editCard(db: NexoDB, id: string, text: CardText) {
 }
 
 export async function deleteCard(db: NexoDB, id: string) {
-  await db.transaction('rw', db.cards, db.reviews, async () => {
+  await db.transaction('rw', db.cards, db.reviews, db.deleted, async () => {
     await db.reviews.where('cardId').equals(id).delete()
     await db.cards.delete(id)
+    await markDeleted(db, [id])
   })
 }

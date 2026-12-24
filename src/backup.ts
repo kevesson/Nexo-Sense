@@ -1,4 +1,4 @@
-import type { Card, Deck, NexoDB, Review } from './db'
+import type { Card, Deck, Deleted, NexoDB, Review } from './db'
 
 export const BACKUP_VERSION = 1
 
@@ -9,29 +9,36 @@ export interface Backup {
   decks: Deck[]
   cards: Card[]
   reviews: Review[]
+  /** Só na sincronização; o arquivo exportado não leva. */
+  deleted?: Deleted[]
+}
+
+export async function takeSnapshot(db: NexoDB) {
+  return db.transaction('r', db.decks, db.cards, db.reviews, db.deleted, async () => ({
+    app: 'nexo-sense' as const,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    decks: await db.decks.toArray(),
+    cards: await db.cards.toArray(),
+    reviews: await db.reviews.toArray(),
+    deleted: await db.deleted.toArray(),
+  }))
 }
 
 export async function exportBackup(db: NexoDB): Promise<string> {
-  return db.transaction('r', db.decks, db.cards, db.reviews, async () => {
-    const backup: Backup = {
-      app: 'nexo-sense',
-      version: BACKUP_VERSION,
-      exportedAt: new Date().toISOString(),
-      decks: await db.decks.toArray(),
-      cards: await db.cards.toArray(),
-      reviews: await db.reviews.toArray(),
-    }
-    return JSON.stringify(backup)
-  })
+  const { deleted: _, ...backup } = await takeSnapshot(db)
+  return JSON.stringify(backup satisfies Backup)
 }
 
 const isText = (v: unknown) => typeof v === 'string'
 const isDate = (v: unknown) => isText(v) && !Number.isNaN(Date.parse(v as string))
 
-function isComplete({ decks, cards, reviews }: Backup): boolean {
+function isComplete({ decks, cards, reviews, deleted = [] }: Backup): boolean {
   const deckIds = new Set(decks.map((d) => d?.id))
   const cardIds = new Set(cards.map((c) => c?.id))
   return (
+    Array.isArray(deleted) &&
+    deleted.every((d) => isText(d?.id) && isDate(d.deletedAt)) &&
     decks.every((d) => isText(d?.id) && isText(d.name)) &&
     cards.every(
       (c) =>
@@ -76,11 +83,18 @@ export function parseBackup(text: string): Backup {
   return backup
 }
 
-/** Substitui todos os dados. Se algo falhar, nada é alterado. */
-export async function restoreBackup(db: NexoDB, text: string): Promise<void> {
+/**
+ * Substitui todos os dados. Se algo falhar, nada é alterado.
+ * `asNewest` marca tudo como recente, para valer também sobre exclusões já sincronizadas.
+ */
+export async function restoreBackup(db: NexoDB, text: string, asNewest = false): Promise<void> {
   const backup = parseBackup(text)
-  await db.transaction('rw', db.decks, db.cards, db.reviews, async () => {
-    await Promise.all([db.decks.clear(), db.cards.clear(), db.reviews.clear()])
+  if (asNewest) {
+    const updatedAt = new Date().toISOString()
+    for (const item of [...backup.decks, ...backup.cards]) item.updatedAt = updatedAt
+  }
+  await db.transaction('rw', db.decks, db.cards, db.reviews, db.deleted, async () => {
+    await Promise.all([db.decks.clear(), db.cards.clear(), db.reviews.clear(), db.deleted.clear()])
     await db.decks.bulkAdd(backup.decks)
     await db.cards.bulkAdd(backup.cards)
     await db.reviews.bulkAdd(backup.reviews)

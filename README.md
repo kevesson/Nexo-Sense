@@ -2,7 +2,7 @@
 
 Flashcards com repetição espaçada. **Aprenda no seu ritmo.**
 
-Os dados ficam no navegador de cada pessoa, sem login e sem servidor.
+Os dados ficam no navegador de cada pessoa, sem login. A sincronização entre aparelhos é opcional: usa um código secreto, e os dados são criptografados antes de ir para a nuvem (Supabase, regras em `supabase/migrations`).
 
 ## Rodar no computador (Mac ou Windows)
 

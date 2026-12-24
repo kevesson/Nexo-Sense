@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useRoute } from './router'
+import { startAutoSync, syncNow, useSync } from './sync'
+import { SyncIcon } from './SyncIcon'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { useUpdateReady } from './useUpdate'
+import { BackupView } from './views/BackupView'
 import { DeckView } from './views/DeckView'
 import { Home } from './views/Home'
 import { SettingsView } from './views/SettingsView'
@@ -11,7 +14,9 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [page, id] = useRoute()
   const updateReady = useUpdateReady()
+  const sync = useSync()
 
+  useEffect(() => startAutoSync(), [])
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
@@ -31,13 +36,20 @@ export function App() {
         </a>
         <div className="header-links">
           {updateReady && <button onClick={() => location.reload()}>Atualizar app</button>}
+          {/* Um toque abre a tela e, se já estiver ativada, sincroniza. */}
+          <a className="button quiet" href="#/backup" onClick={() => void syncNow()} aria-busy={sync.busy}>
+            <SyncIcon spinning={sync.busy} />
+            Backup
+          </a>
           <a className="button quiet" href="#/ajustes">
-            Ajustes e backup
+            Ajustes
           </a>
         </div>
       </header>
       {page === 'deck' && id ? (
         <DeckView key={id} id={id} />
+      ) : page === 'backup' ? (
+        <BackupView />
       ) : page === 'ajustes' ? (
         <SettingsView theme={theme} onTheme={setTheme} />
       ) : (
