@@ -11,6 +11,7 @@ import { applyWallpaper, loadWallpaper } from './wallpaper'
 import { BackupView } from './views/BackupView'
 import { DeckView } from './views/DeckView'
 import { Home } from './views/Home'
+import { Practice } from './views/Practice'
 import { SettingsView } from './views/SettingsView'
 import { Study } from './views/Study'
 import { TextReader } from './views/TextReader'
@@ -19,7 +20,7 @@ import { Texts } from './views/Texts'
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [lang, setLang] = useState(language)
-  const [page, id] = useRoute()
+  const [page, id, ...rest] = useRoute()
   const updateReady = useUpdateReady()
   const sync = useSync()
 
@@ -66,6 +67,8 @@ export function App() {
         <Texts />
       ) : page === 'texto' && id ? (
         <TextReader key={id} id={id} />
+      ) : page === 'treino' && (id === 'deck' || id === 'texto') && rest[0] ? (
+        <Practice key={rest.join('/')} source={id} id={rest[0]} page={Number(rest[1]) || 0} />
       ) : page === 'backup' ? (
         <BackupView />
       ) : page === 'ajustes' ? (

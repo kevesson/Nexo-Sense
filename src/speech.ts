@@ -35,13 +35,24 @@ export function useCanSpeak(lang?: string): boolean {
   return Boolean(synth && lang && findVoice(voices, lang))
 }
 
-export function speak(text: string, lang: string) {
+// Interromper uma fala também a encerra: só a última pode chamar `onEnd`.
+let turn = 0
+
+export function speak(text: string, lang: string, { rate = 1, onEnd }: { rate?: number; onEnd?: () => void } = {}) {
   if (!synth) return
+  const mine = ++turn
   synth.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = lang
   utterance.voice = findVoice(synth.getVoices(), lang) ?? null
+  utterance.rate = rate
+  utterance.onend = () => {
+    if (mine === turn) onEnd?.()
+  }
   synth.speak(utterance)
 }
 
-export const stopSpeaking = () => synth?.cancel()
+export function stopSpeaking() {
+  turn++
+  synth?.cancel()
+}

@@ -1162,3 +1162,49 @@ button.word:hover {
     padding-inline: 0.6rem;
   }
 }
+
+.modes {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.modes [aria-pressed='true'] {
+  border-color: var(--action);
+  box-shadow: inset 0 0 0 1px var(--action);
+  color: var(--action);
+}
+
+.practice audio {
+  width: 100%;
+}
+
+.practice .phrase,
+.diff {
+  font-size: 1.375rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.practice .right {
+  color: var(--good);
+}
+
+.diff [data-kind='missing'],
+.diff [data-kind='accent'] {
+  color: var(--action);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.diff del {
+  color: var(--text-soft);
+}
+
+.center {
+  text-align: center;
+}
+
+.center .actions {
+  justify-content: center;
+}

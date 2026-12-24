@@ -110,6 +110,9 @@ function Reader({ text }: { text: StudyText }) {
         </nav>
       )}
       <div className="actions start-align">
+        <a className="button" href={`#/treino/texto/${id}/${page}`}>
+          {t('Ditado e fala')}
+        </a>
         {fresh.length > 0 && <button onClick={() => setMode('known')}>{t('Já conheço o resto da página')}</button>}
         <button className="quiet" onClick={() => setMode('edit')}>
           {t('Editar texto')}

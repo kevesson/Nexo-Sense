@@ -5,7 +5,8 @@ import { ClozeText } from '../ClozeText'
 import { db, type Card, type Deck } from '../db'
 import { addCards, deleteCard, deleteDeck, editCard, editDeck } from '../decks'
 import { Dialog } from '../Dialog'
-import { t } from '../i18n'
+import { cardPhrase, deckSide } from '../dictation'
+import { language, t } from '../i18n'
 import { MediaView } from '../MediaView'
 import { go } from '../router'
 import { loadSettings } from '../settings'
@@ -42,6 +43,9 @@ export function DeckView({ id }: { id: string }) {
     )
   }
 
+  const side = deckSide(deck, language())?.side
+  const canPractice = side && cards.some((c) => cardPhrase(c, side))
+
   return (
     <main className="narrow">
       <a href="#/">{t('← Início')}</a>
@@ -50,6 +54,11 @@ export function DeckView({ id }: { id: string }) {
         {ready && (
           <a className="button primary" href={`#/estudar/${id}`}>
             {t('Estudar este deck')}
+          </a>
+        )}
+        {canPractice && (
+          <a className="button" href={`#/treino/deck/${id}`}>
+            {t('Ditado e fala')}
           </a>
         )}
         <button onClick={() => setImporting(!importing)} aria-expanded={importing}>

@@ -205,7 +205,7 @@ Cada fase só começa quando a anterior estiver funcionando e em uso.
 - [x] Colar textos e legendas
 - [x] Criar card tocando na palavra
 - [x] Destacar e contar palavras conhecidas (14 dias no Fácil ou marcação manual)
-- [ ] Ditado e prática de fala
+- [x] Ditado e prática de fala (treino extra, sem mudar a data dos cards)
 - [ ] Imagens nos cards
 
 ### Fase 4: abrir para outras pessoas

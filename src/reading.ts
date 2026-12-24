@@ -58,7 +58,7 @@ export function tokenize(text: string, lang: string): Token[] {
 export const uniqueWords = (text: string, lang: string) =>
   new Set(tokenize(text, lang).flatMap((token) => token.key ?? []))
 
-const splitSentences = (text: string, lang: string) =>
+export const splitSentences = (text: string, lang: string) =>
   segments(text, lang, 'sentence') ?? text.match(/[^.!?…。！？]+[.!?…。！？]*\s*/gu) ?? [text]
 
 const AROUND = 120
