@@ -447,6 +447,7 @@ progress::-moz-progress-bar {
   line-height: 1.4;
 }
 
+.front:focus,
 .back:focus {
   outline: none;
 }
@@ -477,5 +478,101 @@ kbd {
 @media (hover: none) {
   kbd {
     display: none;
+  }
+}
+
+.header-links,
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inline {
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.fields h2,
+.fields p,
+.tip {
+  margin: 0;
+}
+
+.tip:empty {
+  display: none;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+
+.toggle input {
+  width: 1.375rem;
+  min-height: 1.375rem;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+mark {
+  background: none;
+  color: var(--action);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.gap {
+  color: var(--action);
+  white-space: nowrap;
+}
+
+.listen {
+  justify-self: center;
+}
+
+/* As vozes carregam depois da página: espera antes de dizer que não há. */
+.no-voice {
+  margin: 0;
+  animation: wait 1.5s step-end;
+}
+
+@keyframes wait {
+  from {
+    visibility: hidden;
+  }
+}
+
+.text-large .flashcard {
+  zoom: 1.25;
+}
+
+.text-huge .flashcard {
+  zoom: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate .back,
+  .animate mark {
+    animation: appear 0.18s ease-out;
+  }
+
+  .animate progress::-webkit-progress-value {
+    transition: width 0.25s ease-out;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }

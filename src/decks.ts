@@ -1,5 +1,5 @@
 import { createEmptyCard } from 'ts-fsrs'
-import type { Card, NexoDB } from './db'
+import type { Card, Deck, NexoDB } from './db'
 
 export interface CardText {
   front: string
@@ -13,8 +13,13 @@ export async function createDeck(db: NexoDB, name: string, now = new Date()): Pr
   return id
 }
 
-export async function renameDeck(db: NexoDB, id: string, name: string) {
-  await db.decks.update(id, { name: name.trim(), updatedAt: new Date().toISOString() })
+export async function editDeck(db: NexoDB, id: string, deck: Pick<Deck, 'name' | 'frontLang' | 'backLang'>) {
+  await db.decks.update(id, {
+    name: deck.name.trim(),
+    frontLang: deck.frontLang || undefined,
+    backLang: deck.backLang || undefined,
+    updatedAt: new Date().toISOString(),
+  })
 }
 
 export async function deleteDeck(db: NexoDB, id: string) {

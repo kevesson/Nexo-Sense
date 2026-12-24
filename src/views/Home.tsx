@@ -2,14 +2,16 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { db } from '../db'
 import { createDeck } from '../decks'
+import { createDemoDeck } from '../demo'
 import { go } from '../router'
-import { loadSettings } from '../settings'
-import { getBatch, SESSION_MINUTES } from '../study'
+import { durationLabel, durations, loadSettings, saveSettings } from '../settings'
+import { getBatch } from '../study'
 
 export const countCards = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
 
 export function Home() {
   const [name, setName] = useState('')
+  const [minutes, setMinutes] = useState(() => loadSettings().minutes)
   const data = useLiveQuery(async () => {
     const decks = await db.decks.toArray()
     const counts = await Promise.all(decks.map((d) => db.cards.where('deckId').equals(d.id).count()))
@@ -26,12 +28,15 @@ export function Home() {
   const { decks, ready } = data
   const hasCards = decks.some((d) => d.count > 0)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) return
+  async function open(create: () => Promise<string>) {
     // Pede ao navegador para não apagar os dados sozinho. Ele pode recusar.
     void navigator.storage?.persist?.()
-    go(`deck/${await createDeck(db, name)}`)
+    go(`deck/${await create()}`)
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (name.trim()) void open(() => createDeck(db, name))
   }
 
   return (
@@ -43,7 +48,19 @@ export function Home() {
             <a className="button primary big" href="#/estudar">
               Começar a estudar
             </a>
-            <p className="soft">Sessão de {SESSION_MINUTES} minutos. Você pode parar quando quiser.</p>
+            <label className="inline soft">
+              Duração
+              <select
+                value={minutes}
+                onChange={(e) => setMinutes(saveSettings({ minutes: Number(e.target.value) }).minutes)}
+              >
+                {durations.map((d) => (
+                  <option key={d} value={d}>
+                    {durationLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
           </>
         ) : hasCards ? (
           <p>Tudo pronto por hoje. Volte quando quiser.</p>
@@ -80,6 +97,13 @@ export function Home() {
             Criar deck
           </button>
         </form>
+        {!decks.length && (
+          <p>
+            <button type="button" onClick={() => open(() => createDemoDeck(db))}>
+              Experimentar com um deck de exemplo
+            </button>
+          </p>
+        )}
       </section>
     </main>
   )

@@ -2,13 +2,22 @@ import { useEffect, useState } from 'react'
 import { exportBackup, parseBackup, restoreBackup } from '../backup'
 import { db } from '../db'
 import { Dialog } from '../Dialog'
-import { loadSettings, saveSettings } from '../settings'
+import { durationLabel, durations, loadSettings, saveSettings, textSizes, type Settings } from '../settings'
 import { themes, type Theme } from '../theme'
 import { countCards } from './Home'
 
 interface Props {
   theme: Theme
   onTheme: (theme: Theme) => void
+}
+
+function Toggle(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
+      {props.label}
+    </label>
+  )
 }
 
 export function SettingsView({ theme, onTheme }: Props) {
@@ -23,21 +32,29 @@ export function SettingsView({ theme, onTheme }: Props) {
   }, [])
 
   function update(change: Parameters<typeof saveSettings>[0]) {
-    saveSettings(change)
-    setSettings(loadSettings())
+    setSettings(saveSettings(change))
   }
 
   async function download() {
     try {
-      const url = URL.createObjectURL(new Blob([await exportBackup(db)], { type: 'application/json' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `nexo-sense-backup-${new Date().toLocaleDateString('sv-SE')}.json`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      const name = `nexo-sense-backup-${new Date().toLocaleDateString('sv-SE')}.json`
+      const file = new File([await exportBackup(db)], name, { type: 'application/json' })
+      // No celular, a tela de compartilhar permite salvar em Arquivos ou enviar.
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] })
+      } else {
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      }
       update({ lastBackupAt: new Date().toISOString() })
       setMessage('Backup criado. Guarde o arquivo em um lugar seguro.')
-    } catch {
+    } catch (e) {
+      // Fechar a tela de compartilhar não é um erro, mas também não é um backup.
+      if ((e as Error).name === 'AbortError') return setMessage('Backup cancelado.')
       setMessage('Não foi possível criar o backup.')
     }
   }
@@ -99,7 +116,7 @@ export function SettingsView({ theme, onTheme }: Props) {
         )}
       </section>
 
-      <section>
+      <section className="fields">
         <h2>Estudo</h2>
         <label>
           Cards novos por dia
@@ -116,6 +133,37 @@ export function SettingsView({ theme, onTheme }: Props) {
             onBlur={() => setNewPerDay(String(settings.newPerDay))}
           />
         </label>
+        <label>
+          Duração da sessão
+          <select value={settings.minutes} onChange={(e) => update({ minutes: Number(e.target.value) })}>
+            {durations.map((d) => (
+              <option key={d} value={d}>
+                {durationLabel(d)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className="fields">
+        <h2>Modo Foco</h2>
+        <label>
+          Tamanho do texto dos cards
+          <select
+            value={settings.textSize}
+            onChange={(e) => update({ textSize: e.target.value as Settings['textSize'] })}
+          >
+            {textSizes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Toggle label="Ler os cards em voz alta ao abrir" checked={settings.autoSpeak} onChange={(autoSpeak) => update({ autoSpeak })} />
+        <Toggle label="Sons ao responder" checked={settings.sounds} onChange={(sounds) => update({ sounds })} />
+        <Toggle label="Animações" checked={settings.animations} onChange={(animations) => update({ animations })} />
+        <p className="soft">Para ter áudio, abra um deck e escolha os idiomas em “Nome e áudio”.</p>
       </section>
 
       <section>

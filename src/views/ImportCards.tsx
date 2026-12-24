@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { decodeText, parseCards } from '../csv'
+import { ClozeText } from '../ClozeText'
+import { decodeText, ONE_COLUMN, parseCards } from '../csv'
 import { db } from '../db'
 import { addCards, type CardText } from '../decks'
 import { countCards } from './Home'
@@ -22,7 +23,10 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
   return (
     <section className="panel">
       <h2>Importar cards</h2>
-      <p className="soft">Duas colunas: frente e verso. Escolha um arquivo CSV ou TSV, ou cole o texto.</p>
+      <p className="soft">
+        Duas colunas: frente e verso. Escolha um arquivo CSV ou TSV, ou cole o texto. Para criar uma lacuna, escreva a
+        resposta entre chaves duplas: {'I {{am}} learning.'}
+      </p>
       <label>
         Arquivo
         <input
@@ -50,6 +54,7 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
           <option value=",">Vírgula</option>
           <option value=";">Ponto e vírgula</option>
           <option value={'\t'}>Tabulação</option>
+          <option value={ONE_COLUMN}>Nenhum, só uma coluna</option>
         </select>
       </label>
 
@@ -67,7 +72,9 @@ export function ImportCards({ deckId, existing, onDone }: Props) {
               <tbody>
                 {preview.cards.slice(0, 5).map((c, i) => (
                   <tr key={i}>
-                    <td>{c.front}</td>
+                    <td>
+                      <ClozeText text={c.front} revealed />
+                    </td>
                     <td>{c.back}</td>
                   </tr>
                 ))}

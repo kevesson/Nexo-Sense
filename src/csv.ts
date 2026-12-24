@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { hasCloze, splitCloze } from './cloze'
 import type { CardText } from './decks'
 
 export interface ImportPreview {
@@ -40,6 +41,9 @@ function guessDelimiter(text: string): string {
   return best
 }
 
+/** Valor de `delimiter` para textos com uma coluna só, como listas de lacunas. */
+export const ONE_COLUMN = '\u0001'
+
 /** `delimiter` vazio detecta vírgula, ponto e vírgula ou tabulação. */
 export function parseCards(text: string, existing: CardText[], delimiter = ''): ImportPreview {
   const clean = text.replace(/^\uFEFF/, '')
@@ -58,12 +62,17 @@ export function parseCards(text: string, existing: CardText[], delimiter = ''): 
 
     if (badQuotes.has(i)) preview.errors.push(`Linha ${i + 1}: aspas sem fechar.`)
     else if (!front) preview.errors.push(`Linha ${i + 1}: falta a frente.`)
-    else if (!back) preview.errors.push(`Linha ${i + 1}: falta o verso.`)
+    else if (!back && !hasCloze(front)) preview.errors.push(`Linha ${i + 1}: falta o verso.`)
     else if (cells.slice(2).some(Boolean)) preview.errors.push(`Linha ${i + 1}: tem mais de duas colunas.`)
-    else if (seen.has(key({ front, back }))) preview.duplicates++
     else {
-      seen.add(key({ front, back }))
-      preview.cards.push({ front, back })
+      for (const part of splitCloze(front)) {
+        const card = { front: part, back }
+        if (seen.has(key(card))) preview.duplicates++
+        else {
+          seen.add(key(card))
+          preview.cards.push(card)
+        }
+      }
     }
   })
   return preview

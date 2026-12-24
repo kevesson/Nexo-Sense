@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { decodeText, parseCards } from './csv'
+import { decodeText, ONE_COLUMN, parseCards } from './csv'
 
 test.each([
   ['vírgula', 'learn,aprender\nhouse,casa'],
@@ -54,4 +54,21 @@ test('entende acentos salvos pelo Excel no Windows', () => {
   expect(decodeText(ansi)).toBe('maçã')
   expect(decodeText(new TextEncoder().encode('maçã').buffer as ArrayBuffer)).toBe('maçã')
   expect(decodeText(Uint8Array.from([0xff, 0xfe, 0xe7, 0x00]).buffer)).toBe('ç')
+})
+
+test('lacunas dispensam o verso, e c1 e c2 viram dois cards', () => {
+  const r = parseCards('The {{cat}} sat;\n{{c1::Oi}}, {{c2::mundo}};nota\nsem verso;', [])
+  expect(r.cards).toEqual([
+    { front: 'The {{cat}} sat', back: '' },
+    { front: '{{Oi}}, mundo', back: 'nota' },
+    { front: 'Oi, {{mundo}}', back: 'nota' },
+  ])
+  expect(r.errors).toEqual(['Linha 3: falta o verso.'])
+})
+
+test('uma coluna só mantém as vírgulas da frase', () => {
+  expect(parseCards('Oi, {{tudo}} bem?\nSim, {{claro}}.', [], ONE_COLUMN).cards.map((c) => c.front)).toEqual([
+    'Oi, {{tudo}} bem?',
+    'Sim, {{claro}}.',
+  ])
 })

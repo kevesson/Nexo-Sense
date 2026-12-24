@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState, type FormEvent } from 'react'
-import { db, type Card } from '../db'
-import { addCards, deleteCard, deleteDeck, editCard, renameDeck, type CardText } from '../decks'
+import { hasCloze, splitCloze } from '../cloze'
+import { ClozeText } from '../ClozeText'
+import { db, type Card, type Deck } from '../db'
+import { addCards, deleteCard, deleteDeck, editCard, editDeck, type CardText } from '../decks'
 import { Dialog } from '../Dialog'
 import { go } from '../router'
 import { loadSettings } from '../settings'
+import { languages } from '../speech'
 import { getBatch } from '../study'
 import { countCards } from './Home'
 import { ImportCards } from './ImportCards'
@@ -12,7 +15,7 @@ import { ImportCards } from './ImportCards'
 const PAGE = 100
 
 export function DeckView({ id }: { id: string }) {
-  const [renaming, setRenaming] = useState<string>()
+  const [editingDeck, setEditingDeck] = useState(false)
   const [editing, setEditing] = useState<string>()
   const [importing, setImporting] = useState(false)
   const [confirm, setConfirm] = useState<'deck' | Card>()
@@ -36,32 +39,10 @@ export function DeckView({ id }: { id: string }) {
     )
   }
 
-  async function rename(e: FormEvent) {
-    e.preventDefault()
-    if (!renaming?.trim()) return
-    await renameDeck(db, id, renaming)
-    setRenaming(undefined)
-  }
-
   return (
     <main className="narrow">
       <a href="#/">← Início</a>
-      {renaming === undefined ? (
-        <h1>{deck.name}</h1>
-      ) : (
-        <form className="row" onSubmit={rename}>
-          <label className="grow">
-            Nome do deck
-            <input value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={80} autoFocus />
-          </label>
-          <button type="button" onClick={() => setRenaming(undefined)}>
-            Cancelar
-          </button>
-          <button className="primary" disabled={!renaming.trim()}>
-            Salvar
-          </button>
-        </form>
-      )}
+      <h1>{deck.name}</h1>
       <div className="actions start-align">
         {ready && (
           <a className="button primary" href={`#/estudar/${id}`}>
@@ -71,19 +52,26 @@ export function DeckView({ id }: { id: string }) {
         <button onClick={() => setImporting(!importing)} aria-expanded={importing}>
           Importar CSV
         </button>
-        <button className="quiet" onClick={() => setRenaming(deck.name)}>
-          Renomear
+        <button className="quiet" onClick={() => setEditingDeck(!editingDeck)} aria-expanded={editingDeck}>
+          Nome e áudio
         </button>
         <button className="quiet" onClick={() => setConfirm('deck')}>
           Excluir deck
         </button>
       </div>
 
+      {editingDeck && <DeckForm deck={deck} onDone={() => setEditingDeck(false)} />}
       {importing && <ImportCards deckId={id} existing={cards} onDone={() => setImporting(false)} />}
 
       <section>
         <h2>Novo card</h2>
-        <CardForm submit="Adicionar card" onSave={(text) => addCards(db, id, [text])} />
+        <CardForm submit="Adicionar card" onSave={(text) =>
+            addCards(
+              db,
+              id,
+              splitCloze(text.front).map((front) => ({ ...text, front })),
+            )
+          } />
       </section>
 
       {cards.length > 0 && (
@@ -105,7 +93,9 @@ export function DeckView({ id }: { id: string }) {
                 ) : (
                   <>
                     <div className="grow texts">
-                      <strong>{card.front}</strong>
+                      <strong>
+                        <ClozeText text={card.front} revealed />
+                      </strong>
                       <span>{card.back}</span>
                     </div>
                     <button className="quiet" onClick={() => setEditing(card.id)} aria-label={`Editar ${card.front}`}>
@@ -156,6 +146,61 @@ export function DeckView({ id }: { id: string }) {
   )
 }
 
+function DeckForm({ deck, onDone }: { deck: Deck; onDone: () => void }) {
+  const [name, setName] = useState(deck.name)
+  const [frontLang, setFrontLang] = useState(deck.frontLang ?? '')
+  const [backLang, setBackLang] = useState(deck.backLang ?? '')
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    await editDeck(db, deck.id, { name, frontLang, backLang })
+    onDone()
+  }
+
+  const options = (
+    <>
+      <option value="">Sem áudio</option>
+      {languages.map((l) => (
+        <option key={l.id} value={l.id}>
+          {l.label}
+        </option>
+      ))}
+    </>
+  )
+
+  return (
+    <form className="panel" onSubmit={save}>
+      <label>
+        Nome do deck
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+      </label>
+      <div className="row">
+        <label>
+          Áudio da frente
+          <select value={frontLang} onChange={(e) => setFrontLang(e.target.value)}>
+            {options}
+          </select>
+        </label>
+        <label>
+          Áudio do verso
+          <select value={backLang} onChange={(e) => setBackLang(e.target.value)}>
+            {options}
+          </select>
+        </label>
+      </div>
+      <div className="actions start-align">
+        <button className="primary" disabled={!name.trim()}>
+          Salvar
+        </button>
+        <button type="button" onClick={onDone}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  )
+}
+
 interface FormProps {
   initial?: CardText
   submit: string
@@ -166,12 +211,30 @@ interface FormProps {
 function CardForm({ initial, submit, onSave, onCancel }: FormProps) {
   const [front, setFront] = useState(initial?.front ?? '')
   const [back, setBack] = useState(initial?.back ?? '')
+  const [tip, setTip] = useState('')
   const first = useRef<HTMLTextAreaElement>(null)
   const saving = useRef(false)
+  const cloze = hasCloze(front)
+  const valid = Boolean(front.trim() && (cloze || back.trim()))
+
+  function makeGap() {
+    const field = first.current!
+    const { selectionStart: from, selectionEnd: to } = field
+    const selected = front.slice(from, to)
+    const word = selected.trim()
+    if (!word) {
+      setTip('Selecione na frente a palavra que será a lacuna.')
+      field.focus()
+      return
+    }
+    setTip('')
+    const start = from + selected.indexOf(word)
+    setFront(`${front.slice(0, start)}{{${word}}}${front.slice(start + word.length)}`)
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    if (saving.current || !front.trim() || !back.trim()) return
+    if (saving.current || !valid) return
     saving.current = true
     try {
       await onSave({ front, back })
@@ -192,12 +255,15 @@ function CardForm({ initial, submit, onSave, onCancel }: FormProps) {
         <textarea ref={first} rows={2} value={front} onChange={(e) => setFront(e.target.value)} autoFocus={!!initial} />
       </label>
       <label>
-        Verso
+        {cloze ? 'Verso (opcional)' : 'Verso'}
         <textarea rows={2} value={back} onChange={(e) => setBack(e.target.value)} />
       </label>
       <div className="actions start-align">
-        <button className="primary" disabled={!front.trim() || !back.trim()}>
+        <button className="primary" disabled={!valid}>
           {submit}
+        </button>
+        <button type="button" onClick={makeGap}>
+          Criar lacuna
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel}>
@@ -205,6 +271,9 @@ function CardForm({ initial, submit, onSave, onCancel }: FormProps) {
           </button>
         )}
       </div>
+      <p className="soft tip" role="status">
+        {tip}
+      </p>
     </form>
   )
 }

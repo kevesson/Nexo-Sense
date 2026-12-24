@@ -1,7 +1,6 @@
 import { fsrs, Rating, State } from 'ts-fsrs'
 import type { Card, NexoDB } from './db'
 
-export const SESSION_MINUTES = 5
 /** Lote pequeno: quem volta depois de dias não encontra uma pilha. */
 export const BATCH_SIZE = 20
 /** O dia de estudo vira às 4h da manhã, no horário do aparelho. */

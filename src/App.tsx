@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRoute } from './router'
 import { applyTheme, loadTheme, type Theme } from './theme'
+import { useUpdateReady } from './useUpdate'
 import { DeckView } from './views/DeckView'
 import { Home } from './views/Home'
 import { SettingsView } from './views/SettingsView'
@@ -9,6 +10,7 @@ import { Study } from './views/Study'
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [page, id] = useRoute()
+  const updateReady = useUpdateReady()
 
   useEffect(() => {
     applyTheme(theme)
@@ -27,9 +29,12 @@ export function App() {
           <img src={`${import.meta.env.BASE_URL}symbol.svg`} alt="" width="44" height="44" />
           <span className="wordmark">NEXO SENSE</span>
         </a>
-        <a className="button quiet" href="#/ajustes">
-          Ajustes e backup
-        </a>
+        <div className="header-links">
+          {updateReady && <button onClick={() => location.reload()}>Atualizar app</button>}
+          <a className="button quiet" href="#/ajustes">
+            Ajustes e backup
+          </a>
+        </div>
       </header>
       {page === 'deck' && id ? (
         <DeckView key={id} id={id} />

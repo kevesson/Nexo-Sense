@@ -5,6 +5,9 @@ import type { Card as FsrsState, Grade, State } from 'ts-fsrs'
 export interface Deck {
   id: string
   name: string
+  /** Idiomas da leitura em voz alta. Ausente: sem áudio. */
+  frontLang?: string
+  backLang?: string
   createdAt: string
   updatedAt: string
 }
