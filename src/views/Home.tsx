@@ -1,17 +1,25 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
+import { Brain } from '../Brain'
 import { db } from '../db'
 import { createDeck } from '../decks'
 import { createDemoDeck } from '../demo'
 import { locale, t } from '../i18n'
 import { go } from '../router'
 import { durationLabel, durations, loadSettings, saveSettings } from '../settings'
-import { getBatch } from '../study'
-import { Heatmap, Today, useStats } from './Progress'
+import { getBatch, getWaiting } from '../study'
+import { Heatmap, Today, useStats, useTick } from './Progress'
 
 export const countCards = (n: number) => (n === 1 ? t('1 card') : t('{n} cards', { n }))
 
+export function waitingText({ cards, minutes }: { cards: number; minutes: number }) {
+  return cards === 1
+    ? t('1 card difícil volta em cerca de {m} min.', { m: minutes })
+    : t('{n} cards difíceis voltam a partir de {m} min.', { n: cards, m: minutes })
+}
+
 export function Home() {
+  const tick = useTick()
   const [name, setName] = useState('')
   const [minutes, setMinutes] = useState(() => loadSettings().minutes)
   const data = useLiveQuery(async () => {
@@ -23,12 +31,13 @@ export function Home() {
         .map((d, i) => ({ ...d, count: counts[i] }))
         .sort((a, b) => a.name.localeCompare(b.name, locale())),
       ready: batch.length > 0,
+      waiting: await getWaiting(db, new Date()),
     }
-  })
+  }, [tick])
   const stats = useStats()
   if (!data || !stats) return null
 
-  const { decks, ready } = data
+  const { decks, ready, waiting } = data
   const hasCards = decks.some((d) => d.count > 0)
 
   async function open(create: () => Promise<string>) {
@@ -45,7 +54,8 @@ export function Home() {
   return (
     <main className="narrow">
       <section className="start">
-        <h1>{t('Aprenda no seu ritmo.')}</h1>
+        <h1 className="sr-only">Nexo Sense</h1>
+        <Brain cards={decks.reduce((sum, d) => sum + d.count, 0)} />
         {ready ? (
           <>
             <a className="button primary big" href="#/estudar">
@@ -66,7 +76,7 @@ export function Home() {
             </label>
           </>
         ) : hasCards ? (
-          <p>{t('Tudo pronto por hoje. Volte quando quiser.')}</p>
+          <p>{waiting ? waitingText(waiting) : `${t('Tudo pronto por hoje. Volte quando quiser.')} 🎉`}</p>
         ) : decks.length ? (
           <p>{t('Abra um deck e adicione os primeiros cards.')}</p>
         ) : (
@@ -110,7 +120,7 @@ export function Home() {
         )}
       </section>
 
-      {(hasCards || stats.studied > 0) && <Heatmap stats={stats} />}
+      {(hasCards || stats.studied > 0) && <Heatmap />}
     </main>
   )
 }

@@ -107,6 +107,15 @@ export function DeckView({ id }: { id: string }) {
                         </div>
                       )}
                     </div>
+                    {!card.frontMedia && !card.backMedia && (
+                      <button
+                        className="quiet"
+                        onClick={() => setEditing(card.id)}
+                        aria-label={`${t('Adicionar imagem')} ${card.front}`}
+                      >
+                        {t('+ Imagem')}
+                      </button>
+                    )}
                     <button className="quiet" onClick={() => setEditing(card.id)} aria-label={`${t('Editar')} ${card.front}`}>
                       {t('Editar')}
                     </button>

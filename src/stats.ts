@@ -2,61 +2,71 @@ import { Rating } from 'ts-fsrs'
 import type { NexoDB } from './db'
 import { dayStart } from './study'
 
-export const WEEKS = 20
-
 export interface Day {
   key: string
   date: Date
-  answers: number
+  /** Cards diferentes revisados no dia. */
+  cards: number
 }
 
 export interface Stats {
+  year: number
+  /** Do primeiro ano com estudo até o atual. */
+  firstYear: number
+  thisYear: number
+  today: string
   days: Day[]
   studied: number
-  today: { cards: number; percent: number }
+  todayCards: number
+  percent: number
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-export function dayKey(at: Date): string {
-  const d = dayStart(at)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+const calendarKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const dayKey = (at: Date) => calendarKey(dayStart(at))
 
-/** Dias de estudo das últimas semanas e o resumo de hoje. O dia vira às 4h, como no estudo. */
-export async function loadStats(db: NexoDB, now: Date): Promise<Stats> {
-  const first = dayStart(now)
-  first.setDate(first.getDate() - first.getDay() - (WEEKS - 1) * 7)
-  const from = first.toISOString()
-  const found = await Promise.all(
-    [db.archive, db.reviews].map((table) => table.where('reviewedAt').aboveOrEqual(from).toArray()),
-  )
-  // Pelo id: um backup restaurado pode trazer de volta uma resposta já arquivada.
-  const answers = [...new Map(found.flat().map((r) => [r.id, r])).values()]
+/** O ano inteiro de estudo e o resumo de hoje. O dia vira às 4h, como no estudo. */
+export async function loadStats(db: NexoDB, now: Date, wanted?: number): Promise<Stats> {
+  const start = dayStart(now)
+  const thisYear = start.getFullYear()
+  const year = wanted ?? thisYear
+  const tables = [db.archive, db.reviews]
+  const between = async (from: Date, to: Date) => {
+    const found = await Promise.all(
+      tables.map((table) =>
+        table.where('reviewedAt').between(from.toISOString(), to.toISOString(), true, false).toArray(),
+      ),
+    )
+    // Pelo id: um backup restaurado pode trazer de volta uma resposta já arquivada.
+    return [...new Map(found.flat().map((r) => [r.id, r])).values()]
+  }
 
-  const today = dayKey(now)
-  const perDay = new Map<string, number>()
-  const cards = new Set<string>()
-  let total = 0
-  let correct = 0
-  for (const r of answers) {
+  const perDay = new Map<string, Set<string>>()
+  for (const r of await between(new Date(year, 0, 1, 4), new Date(year + 1, 0, 1, 4))) {
     const key = dayKey(new Date(r.reviewedAt))
-    perDay.set(key, (perDay.get(key) ?? 0) + 1)
-    if (key !== today) continue
-    cards.add(r.cardId)
-    total++
-    if (r.grade !== Rating.Again) correct++
+    const cards = perDay.get(key) ?? new Set()
+    perDay.set(key, cards.add(r.cardId))
+  }
+  const days: Day[] = []
+  for (const d = new Date(year, 0, 1, 12); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+    const key = calendarKey(d)
+    days.push({ key, date: new Date(d), cards: perDay.get(key)?.size ?? 0 })
   }
 
-  const days: Day[] = []
-  for (const d = first; d <= now; d.setDate(d.getDate() + 1)) {
-    const key = dayKey(d)
-    days.push({ key, date: new Date(d), answers: perDay.get(key) ?? 0 })
-  }
+  const answers = await between(start, new Date(now.getTime() + 1))
+  const correct = answers.filter((r) => r.grade !== Rating.Again).length
+  const oldest = await Promise.all(tables.map((table) => table.orderBy('reviewedAt').first()))
   return {
+    year,
+    firstYear: Math.min(thisYear, ...oldest.flatMap((r) => (r ? [dayStart(new Date(r.reviewedAt)).getFullYear()] : []))),
+    thisYear,
+    today: dayKey(now),
     days,
-    studied: days.filter((d) => d.answers > 0).length,
-    today: { cards: cards.size, percent: total ? Math.round((correct / total) * 100) : 0 },
+    studied: perDay.size,
+    todayCards: new Set(answers.map((r) => r.cardId)).size,
+    percent: answers.length ? Math.round((correct / answers.length) * 100) : 0,
   }
 }
 
-export const level = (answers: number) => [1, 10, 20, 40].filter((n) => answers >= n).length
+/** Força da cor, de 0 a 4, pelos cards revisados no dia. */
+export const level = (cards: number) => [1, 5, 10, 20].filter((n) => cards >= n).length

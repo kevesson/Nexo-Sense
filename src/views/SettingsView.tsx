@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { db } from '../db'
 import { language, languageNames, t, type Language } from '../i18n'
 import { prepareFile } from '../media'
-import { durationLabel, durations, loadSettings, saveSettings, textSizes, type Settings } from '../settings'
+import { durationLabel, durations, heatColors, loadSettings, saveSettings, textSizes, type Settings } from '../settings'
 import { themes, type Theme } from '../theme'
 import { applyWallpaper, loadWallpaper, wallpapers, type Wallpaper } from '../wallpaper'
+import { HeatScale, heatStyle } from './Progress'
 
 interface Props {
   theme: Theme
@@ -123,6 +124,35 @@ export function SettingsView({ theme, onTheme, onLanguage }: Props) {
             ))}
           </select>
         </label>
+        <fieldset className="wallpapers colors" style={heatStyle(settings.heatColor)}>
+          <legend>{t('Cor dos dias de estudo')}</legend>
+          {heatColors.map(({ color, label }) => (
+            <label key={label}>
+              <input
+                type="radio"
+                name="heat"
+                checked={settings.heatColor === color}
+                onChange={() => update({ heatColor: color })}
+              />
+              <span className="swatch" style={{ background: color ?? 'var(--good)' }} />
+              {t(label)}
+            </label>
+          ))}
+          <label>
+            <input
+              type="color"
+              value={settings.heatColor ?? '#1a7a3c'}
+              onChange={(e) => update({ heatColor: e.target.value })}
+            />
+            <span
+              className="swatch"
+              data-on={(settings.heatColor && !heatColors.some((h) => h.color === settings.heatColor)) || undefined}
+              style={{ background: 'conic-gradient(#e05a5a, #e0c14a, #4fb06a, #3a8fe0, #9a5ae0, #e05a5a)' }}
+            />
+            {t('Outra cor')}
+          </label>
+          <HeatScale />
+        </fieldset>
         <fieldset className="wallpapers">
           <legend>{t('Papel de parede')}</legend>
           {wallpapers

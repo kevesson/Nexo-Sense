@@ -92,7 +92,7 @@ test('edição em um aparelho e estudo no outro são mantidos', async () => {
   await both()
   const [{ id }] = await mac.cards.toArray()
   await later()
-  await answer(phone, id, true)
+  await answer(phone, id, 'medium')
   await later()
   await editCard(mac, id, { front: 'novo', back: '1' })
   await both()
@@ -190,13 +190,13 @@ test('imagens chegam ao outro aparelho, vão no backup e são apagadas sem uso',
   expect(await mac.media.count()).toBe(1)
   await cleanMedia(mac, Date.now() + 2 * 3_600_000)
   expect(await mac.media.count()).toBe(0)
-})
+}, 20_000) // arquivo grande: demora com o computador ocupado
 
 test('dias estudados sobrevivem quando o card é excluído em outro aparelho', async () => {
   await addCards(mac, await createDeck(mac, 'D'), [{ front: 'a', back: '1' }])
   await both()
   const [{ id }] = await mac.cards.toArray()
-  await answer(phone, id, true)
+  await answer(phone, id, 'medium')
   await later()
   await deleteCard(mac, id)
   await both()

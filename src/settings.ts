@@ -10,6 +10,14 @@ export const textSizes = [
   { id: 'huge', label: 'Muito grande' },
 ] as const
 
+export const heatColors = [
+  { color: undefined, label: 'Verde' },
+  { color: '#2868e8', label: 'Azul' },
+  { color: '#7b3ff2', label: 'Roxo' },
+  { color: '#d9508a', label: 'Rosa' },
+  { color: '#e07a1f', label: 'Laranja' },
+] as const
+
 export const durationLabel = (minutes: number) => 
   minutes ? t('{n} minutos', { n: minutes }) : t('Livre, sem tempo')
 
@@ -20,6 +28,8 @@ export interface Settings {
   animations: boolean
   sounds: boolean
   autoSpeak: boolean
+  /** Cor do mapa de dias, como #1a7a3c. Ausente: verde do tema. */
+  heatColor?: string
   lastBackupAt?: string
 }
 
@@ -44,6 +54,7 @@ export function cleanSettings(saved: unknown): Settings {
     animations: flag(s.animations, defaults.animations),
     sounds: flag(s.sounds, defaults.sounds),
     autoSpeak: flag(s.autoSpeak, defaults.autoSpeak),
+    heatColor: /^#[0-9a-f]{6}$/i.test(String(s.heatColor)) ? s.heatColor : undefined,
     lastBackupAt: typeof s.lastBackupAt === 'string' ? s.lastBackupAt : undefined,
   }
 }

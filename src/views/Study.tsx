@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { hasCloze, spokenText } from '../cloze'
+import { Celebration } from '../Celebration'
 import { ClozeText } from '../ClozeText'
 import { db, type Card, type Deck } from '../db'
 import { editCard } from '../decks'
@@ -8,9 +9,10 @@ import { MediaView } from '../MediaView'
 import { loadSettings } from '../settings'
 import { playTone } from '../sound'
 import { languages, speak, stopSpeaking, useCanSpeak } from '../speech'
-import { answer, getBatch, pending, pickNext } from '../study'
+import { answer, easyDays, getBatch, getWaiting, HARD_MINUTES, pending, pickNext, type Answer } from '../study'
 import { CardForm } from './CardForm'
-import { Today, useStats } from './Progress'
+import { Today, useStats, useTick } from './Progress'
+import { waitingText } from './Home'
 
 interface Session {
   ids: string[]
@@ -18,6 +20,7 @@ interface Session {
   card?: Card
   done: number
   more: boolean
+  waiting?: { cards: number; minutes: number }
 }
 
 export function Study({ deckId }: { deckId?: string }) {
@@ -38,7 +41,7 @@ export function Study({ deckId }: { deckId?: string }) {
     setDecks(new Map((await db.decks.toArray()).map((d) => [d.id, d])))
     const cards = (await db.cards.bulkGet(ids)).filter((c) => c !== undefined)
     setRevealed(false)
-    setSession({ ids, startedAt: now.getTime(), card: pickNext(cards, now), done: 0, more: false })
+    setSession({ ids, startedAt: now.getTime(), card: pickNext(cards, now), done: 0, more: false, waiting: await getWaiting(db, now, deckId) })
   }, [deckId, settings])
 
   useEffect(() => {
@@ -46,21 +49,21 @@ export function Study({ deckId }: { deckId?: string }) {
   }, [start])
 
   const rate = useCallback(
-    async (remembered: boolean) => {
+    async (reply: Answer) => {
       if (busy.current || !session?.card) return
       busy.current = true
       try {
         const now = new Date()
-        await answer(db, session.card.id, remembered, now)
+        await answer(db, session.card.id, reply, now)
         const batch = (await db.cards.bulkGet(session.ids)).filter((c) => c !== undefined)
         // O tempo só encerra a sessão entre um card e outro.
         const timeUp = settings.minutes > 0 && now.getTime() - session.startedAt >= settings.minutes * 60_000
         const card = timeUp ? undefined : pickNext(batch, now, session.card.id)
         const more = !card && (await getBatch(db, now, settings.newPerDay, deckId)).length > 0
-        if (settings.sounds) playTone(!card ? 'end' : remembered ? 'remembered' : 'again')
+        if (settings.sounds) playTone(!card ? 'end' : reply === 'hard' ? 'again' : 'remembered')
         setRevealed(false)
         setError(false)
-        setSession({ ...session, card, more, done: session.ids.length - pending(batch, now).length })
+        setSession({ ...session, card, more, waiting: await getWaiting(db, now, deckId), done: session.ids.length - pending(batch, now).length })
       } catch {
         setError(true)
       } finally {
@@ -69,6 +72,18 @@ export function Study({ deckId }: { deckId?: string }) {
     },
     [session, deckId, settings],
   )
+
+  // Na tela final, mostra o botão de continuar assim que um card difícil volta.
+  const tick = useTick()
+  const finished = Boolean(session && !session.card)
+  useEffect(() => {
+    if (!finished) return
+    const now = new Date()
+    void Promise.all([getBatch(db, now, settings.newPerDay, deckId), getWaiting(db, now, deckId)]).then(
+      ([batch, waiting]) => setSession((s) => s && !s.card ? { ...s, more: batch.length > 0, waiting } : s),
+      () => {},
+    )
+  }, [tick, finished, settings, deckId])
 
   const card = session?.card
   const deck = card && decks.get(card.deckId)
@@ -100,8 +115,8 @@ export function Study({ deckId }: { deckId?: string }) {
       if (editing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.toLowerCase() === 'o') listen()
       if (!revealed) return
-      if (e.key === '1') void rate(false)
-      if (e.key === '2') void rate(true)
+      const reply = ({ 1: 'hard', 2: 'medium', 3: 'easy' } as const)[e.key]
+      if (reply) void rate(reply)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -119,11 +134,22 @@ export function Study({ deckId }: { deckId?: string }) {
   if (!card) {
     return (
       <main className="study finish">
-        <h1>{session.ids.length ? t('Sessão concluída. Bom trabalho.') : t('Tudo pronto por hoje.')}</h1>
+        {session.ids.length > 0 && !session.more && !session.waiting && <Celebration />}
+        <h1>
+          {session.more || session.waiting
+            ? t('Sessão concluída. Bom trabalho.')
+            : session.ids.length
+              ? t('Você terminou os cards de hoje!')
+              : t('Tudo pronto por hoje.')}
+        </h1>
         <p className="soft">
-          {session.more ? t('Quer continuar mais um pouco ou parar por aqui?') : t('Volte quando quiser.')}
+          {session.more
+            ? t('Quer continuar mais um pouco ou parar por aqui?')
+            : session.waiting
+              ? waitingText(session.waiting)
+              : t('Volte quando quiser.')}
         </p>
-        {stats && stats.today.cards > 0 && <Today stats={stats} />}
+        {stats && stats.todayCards > 0 && <Today stats={stats} />}
         <div className="actions">
           {session.more && (
             <button onClick={() => start().catch(() => setError(true))}>
@@ -204,12 +230,20 @@ export function Study({ deckId }: { deckId?: string }) {
         {error && <p role="alert">{t('Não foi possível salvar a resposta. Tente de novo.')}</p>}
         {revealed ? (
           <div className="answers">
-            <button onClick={() => rate(false)}>
-              {t('Não lembrei')} <kbd>1</kbd>
-            </button>
-            <button className="primary" onClick={() => rate(true)}>
-              {t('Lembrei')} <kbd>2</kbd>
-            </button>
+            {(
+              [
+                ['hard', t('Difícil'), t('{n} min', { n: HARD_MINUTES })],
+                ['medium', t('Médio'), t('amanhã')],
+                ['easy', t('Fácil'), t('{n} dias', { n: easyDays(card.fsrs) })],
+              ] as const
+            ).map(([reply, name, when], i) => (
+              <button key={reply} className={reply} onClick={() => rate(reply)}>
+                <span>
+                  {name} <kbd>{i + 1}</kbd>
+                </span>
+                <small>{when}</small>
+              </button>
+            ))}
           </div>
         ) : (
           <button ref={revealRef} className="primary big" onClick={() => setRevealed(true)}>

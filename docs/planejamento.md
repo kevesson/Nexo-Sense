@@ -92,7 +92,8 @@ A variação serve para consolidar, não para gerar novidade. O usuário escolhe
 
 ### Repetição espaçada
 
-- Usar a biblioteca `ts-fsrs` e guardar o histórico de revisões.
+- Três respostas com prazos fixos: Difícil (10 minutos), Médio (dia seguinte) e Fácil (3 dias, depois 7, 14, 21... sempre 7 a mais). Médio e Difícil recomeçam a contagem do Fácil.
+- Usar os tipos da biblioteca `ts-fsrs` e guardar o histórico de revisões.
 - Separar a escolha da sessão da lógica de agendamento.
 - Com muitos atrasados, mostrar um lote pequeno, priorizado por vencimento e importância.
 - Não alterar o histórico para esconder atrasos, nem apresentar o restante como dívida.
