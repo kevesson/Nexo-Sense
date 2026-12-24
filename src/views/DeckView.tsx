@@ -8,6 +8,7 @@ import { Dialog } from '../Dialog'
 import { cardPhrase, deckSide } from '../dictation'
 import { language, t } from '../i18n'
 import { MediaView } from '../MediaView'
+import { toQuestion } from '../quiz'
 import { go } from '../router'
 import { loadSettings } from '../settings'
 import { languages } from '../speech'
@@ -54,6 +55,11 @@ export function DeckView({ id }: { id: string }) {
         {ready && (
           <a className="button primary" href={`#/estudar/${id}`}>
             {t('Estudar este deck')}
+          </a>
+        )}
+        {cards.some(toQuestion) && (
+          <a className="button" href={`#/exercicios/${id}`}>
+            {t('Exercícios')}
           </a>
         )}
         {canPractice && (

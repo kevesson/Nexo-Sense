@@ -12,6 +12,7 @@ import { BackupView } from './views/BackupView'
 import { DeckView } from './views/DeckView'
 import { Home } from './views/Home'
 import { Practice } from './views/Practice'
+import { Quiz } from './views/Quiz'
 import { SettingsView } from './views/SettingsView'
 import { Study } from './views/Study'
 import { TextReader } from './views/TextReader'
@@ -69,6 +70,8 @@ export function App() {
         <TextReader key={id} id={id} />
       ) : page === 'treino' && (id === 'deck' || id === 'texto') && rest[0] ? (
         <Practice key={rest.join('/')} source={id} id={rest[0]} page={Number(rest[1]) || 0} />
+      ) : page === 'exercicios' && id ? (
+        <Quiz key={id} deckId={id} />
       ) : page === 'backup' ? (
         <BackupView />
       ) : page === 'ajustes' ? (

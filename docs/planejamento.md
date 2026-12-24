@@ -194,7 +194,8 @@ Cada fase só começa quando a anterior estiver funcionando e em uso.
 
 ### Fase 2: variar o estudo
 
-- [ ] Múltipla escolha, escrita e combinação
+- [x] Múltipla escolha e escrita (treino extra, sem mudar a data dos cards)
+- [ ] Combinação de pares
 - [ ] Variação de exercícios e teste do deck
 - [ ] Meta semanal
 - [ ] Lotes para revisões atrasadas

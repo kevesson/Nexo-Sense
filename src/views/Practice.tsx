@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../db'
 import { cardPhrase, compare, deckSide, isPerfect, pagePhrases, ROUND } from '../dictation'
+import { Diff } from '../Diff'
 import { language, t } from '../i18n'
+import { shuffle } from '../quiz'
 import { tokenize } from '../reading'
 import { languages, speak, stopSpeaking, useCanSpeak } from '../speech'
 import { canRecord, useRecorder } from '../useRecorder'
@@ -10,14 +12,6 @@ type Source = 'deck' | 'texto'
 interface Round {
   lang: string
   phrases: string[]
-}
-
-function shuffle<T>(list: T[]): T[] {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[list[i], list[j]] = [list[j], list[i]]
-  }
-  return list
 }
 
 async function load(source: Source, id: string, page: number): Promise<Round | undefined> {
@@ -205,22 +199,7 @@ function Dictation({ phrase, lang, onNext }: StepProps) {
           <p className={right ? 'right' : undefined}>
             <strong>{right ? `${t('Isso mesmo!')} ✓` : t('Quase. A frase é:')}</strong>
           </p>
-          <p className="diff" lang={lang}>
-            {pieces.map((p, i) =>
-              p.kind === 'none' ? (
-                p.text
-              ) : p.kind === 'extra' ? (
-                <span key={i}>
-                  {' '}
-                  <del>{p.text}</del>{' '}
-                </span>
-              ) : (
-                <span key={i} data-kind={p.kind}>
-                  {p.text}
-                </span>
-              ),
-            )}
-          </p>
+          <Diff pieces={pieces} lang={lang} />
           {!right && <p className="soft">{t('Sublinhado: faltou ou saiu diferente. Riscado: não está na frase.')}</p>}
         </div>
       )}
