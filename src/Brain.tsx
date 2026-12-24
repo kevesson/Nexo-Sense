@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { buildShape, nodesFor, TOTAL, type Node, type Shape } from './brainShape'
+import { buildShape, LINKS, linksFor, type Node, type Shape } from './brainShape'
 import { t } from './i18n'
 import { loadSettings } from './settings'
 
@@ -9,7 +9,7 @@ const FRAME = 1000 / 30
 export function Brain({ cards }: { cards: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const target = useRef(0)
-  target.current = nodesFor(cards)
+  target.current = linksFor(cards)
 
   useEffect(() => {
     const canvas = ref.current!
@@ -35,7 +35,7 @@ export function Brain({ cards }: { cards: number }) {
       }
       const c = draw!
       const s = time / 1000
-      const grown = shown / TOTAL
+      const grown = shown / LINKS
       const scale = (canvas.width / 640) * (0.88 + 0.12 * grown) * (1 + Math.sin(s * 0.9) * 0.012)
       const angle = Math.sin(s * 0.4) * 0.45
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
@@ -74,9 +74,9 @@ export function Brain({ cards }: { cards: number }) {
       c.closePath()
       c.stroke()
 
-      const count = Math.min(nodes.length, Math.ceil(shown))
-      const points = nodes.slice(0, count).map(place)
-      const visible = edges.filter(([, to]) => to < count)
+      const visible = edges.slice(0, Math.round(shown))
+      // As ligações seguem a ordem dos pontos: a última mostra até onde a rede chegou.
+      const points = nodes.slice(0, visible.length && visible[visible.length - 1][1] + 1).map(place)
       // Dois planos de profundidade: o fundo mais apagado que a frente.
       for (const front of [false, true]) {
         c.globalAlpha = front ? 0.75 : 0.45
@@ -109,7 +109,7 @@ export function Brain({ cards }: { cards: number }) {
       for (const p of hubs) dot(p.x, p.y, 2.8)
       // Sinais que correm pelas ligações.
       if (moving && visible.length) {
-        for (const pulse of pulses.slice(0, 3 + Math.floor(grown * 23))) {
+        for (const pulse of pulses.slice(0, Math.min(visible.length, 3 + Math.floor(grown * 23)))) {
           pulse.at += 0.022
           if (pulse.edge < 0 || pulse.edge >= visible.length || pulse.at >= 1) {
             pulse.edge = Math.floor(Math.random() * visible.length)

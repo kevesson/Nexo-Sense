@@ -1,17 +1,22 @@
 import { expect, test } from 'vitest'
-import { buildShape, nodesFor, TOTAL } from './brainShape'
+import { buildShape, LINKS, linksFor, TOTAL } from './brainShape'
 
-test('a rede é sempre a mesma, e todo nó novo nasce ligado aos que já existem', () => {
-  const { nodes, edges } = buildShape()
-  expect(nodes).toHaveLength(TOTAL)
-  expect(buildShape().nodes[300]).toEqual(nodes[300])
-  expect(edges.every(([from, to]) => from < to)).toBe(true)
-  expect(new Set(edges.map(([, to]) => to)).size).toBe(TOTAL - 1)
-  expect(nodes.filter((n) => n.hub).length).toBeGreaterThan(15)
+test('uma ligação por card: nenhuma sem cards, completa com 1.000', () => {
+  expect([0, 1, 2, 50, 999, 1000, 5000].map(linksFor)).toEqual([0, 1, 2, 50, 999, 1000, 1000])
+  expect(buildShape().edges).toHaveLength(LINKS)
 })
 
-test('mais cards, mais pontos', () => {
-  const sizes = [0, 1, 2, 10, 100, 400, 1000].map(nodesFor)
-  expect(sizes).toEqual([...new Set(sizes)].sort((a, b) => a - b))
-  expect(nodesFor(100_000)).toBe(TOTAL)
+test('a rede é sempre a mesma, e cada ligação nova parte do que já existe', () => {
+  const { nodes, edges } = buildShape()
+  expect(nodes).toHaveLength(TOTAL)
+  expect(buildShape()).toEqual({ ...buildShape(), nodes, edges })
+  expect(edges[0]).toEqual([0, 1])
+  let known = 0
+  for (const [from, to] of edges) {
+    expect(from).toBeLessThan(to)
+    expect(to - known).toBeLessThanOrEqual(1)
+    known = to
+  }
+  expect(known).toBe(TOTAL - 1)
+  expect(new Set(edges.map(String)).size).toBe(LINKS)
 })
