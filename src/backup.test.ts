@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { createEmptyCard, fsrs, Rating } from 'ts-fsrs'
+import { createEmptyCard, fsrs, Rating, State } from 'ts-fsrs'
 import { beforeEach, expect, test } from 'vitest'
 import { exportBackup, restoreBackup } from './backup'
 import { NexoDB } from './db'
@@ -21,7 +21,7 @@ beforeEach(async () => {
     createdAt: now,
     updatedAt: now,
   })
-  await db.reviews.add({ id: 'r1', cardId: 'c1', grade: Rating.Good, reviewedAt: now })
+  await db.reviews.add({ id: 'r1', cardId: 'c1', grade: Rating.Good, state: State.New, reviewedAt: now })
 })
 
 const snapshot = async () => [
@@ -44,6 +44,14 @@ test.each([
   ['null', 'null'],
   ['outro JSON', '{"decks":[]}'],
   ['versão mais nova', '{"app":"nexo-sense","version":99,"decks":[],"cards":[],"reviews":[]}'],
+  [
+    'card sem agendamento',
+    '{"app":"nexo-sense","version":1,"decks":[{"id":"d","name":"x"}],"cards":[{"id":"c","deckId":"d","front":"a","back":"b","due":"2026-01-01"}],"reviews":[]}',
+  ],
+  [
+    'card de deck inexistente',
+    '{"app":"nexo-sense","version":1,"decks":[],"cards":[{"id":"c","deckId":"d"}],"reviews":[]}',
+  ],
 ])('recusa %s sem apagar nada', async (_nome, file) => {
   const before = await snapshot()
   await expect(restoreBackup(db, file)).rejects.toThrow()

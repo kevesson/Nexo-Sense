@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Card as FsrsState, Grade } from 'ts-fsrs'
+import type { Card as FsrsState, Grade, State } from 'ts-fsrs'
 
 // Datas em ISO 8601 (UTC). IDs em UUID, para permitir sincronizar no futuro.
 export interface Deck {
@@ -25,6 +25,8 @@ export interface Review {
   id: string
   cardId: string
   grade: Grade
+  /** Estado do card antes da resposta. Identifica os cards novos do dia. */
+  state: State
   reviewedAt: string
 }
 

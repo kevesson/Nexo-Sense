@@ -25,6 +25,28 @@ export async function exportBackup(db: NexoDB): Promise<string> {
   })
 }
 
+const isText = (v: unknown) => typeof v === 'string'
+const isDate = (v: unknown) => isText(v) && !Number.isNaN(Date.parse(v as string))
+
+function isComplete({ decks, cards, reviews }: Backup): boolean {
+  const deckIds = new Set(decks.map((d) => d?.id))
+  const cardIds = new Set(cards.map((c) => c?.id))
+  return (
+    decks.every((d) => isText(d?.id) && isText(d.name)) &&
+    cards.every(
+      (c) =>
+        isText(c?.id) &&
+        deckIds.has(c.deckId) &&
+        isText(c.front) &&
+        isText(c.back) &&
+        isDate(c.due) &&
+        isDate(c.fsrs?.due) &&
+        [c.fsrs.state, c.fsrs.stability, c.fsrs.difficulty].every(Number.isFinite),
+    ) &&
+    reviews.every((r) => isText(r?.id) && cardIds.has(r.cardId) && isDate(r.reviewedAt))
+  )
+}
+
 export function parseBackup(text: string): Backup {
   let data: Partial<Backup> | null
   try {
@@ -43,6 +65,9 @@ export function parseBackup(text: string): Backup {
     throw new Error('Este backup foi feito em uma versão mais nova do app.')
   }
   const backup = data as Backup
+  if (!isComplete(backup)) {
+    throw new Error('Este backup está incompleto ou danificado.')
+  }
   for (const card of backup.cards) {
     // O JSON transforma datas em texto; o FSRS precisa delas como Date.
     card.fsrs.due = new Date(card.fsrs.due)

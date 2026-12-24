@@ -1,34 +1,43 @@
 import { useEffect, useState } from 'react'
-import { applyTheme, loadTheme, themes, type Theme } from './theme'
+import { useRoute } from './router'
+import { applyTheme, loadTheme, type Theme } from './theme'
+import { DeckView } from './views/DeckView'
+import { Home } from './views/Home'
+import { SettingsView } from './views/SettingsView'
+import { Study } from './views/Study'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
+  const [page, id] = useRoute()
 
-  useEffect(() => applyTheme(theme), [theme])
+  useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
+  useEffect(() => {
+    // Com chaves: o retorno de scrollTo não pode virar função de limpeza.
+    window.scrollTo(0, 0)
+  }, [page, id])
+
+  if (page === 'estudar') return <Study key={id ?? 'todos'} deckId={id} />
 
   return (
     <div className="page">
       <header className="header">
-        <img src={`${import.meta.env.BASE_URL}symbol.svg`} alt="" width="44" height="44" />
-        <span className="wordmark">NEXO SENSE</span>
-        <label className="theme">
-          Tema
-          <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-            {themes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <a className="brand" href="#/" aria-label="Nexo Sense, início">
+          <img src={`${import.meta.env.BASE_URL}symbol.svg`} alt="" width="44" height="44" />
+          <span className="wordmark">NEXO SENSE</span>
+        </a>
+        <a className="button quiet" href="#/ajustes">
+          Ajustes e backup
+        </a>
       </header>
-
-      <main className="hero">
-        <img src={`${import.meta.env.BASE_URL}symbol.svg`} alt="" width="168" height="168" />
-        <h1>Aprenda no seu ritmo.</h1>
-        <p>Flashcards com revisão inteligente, em sessões curtas e sem pressão.</p>
-        <p className="status">Em construção. O estudo chega na próxima etapa.</p>
-      </main>
+      {page === 'deck' && id ? (
+        <DeckView key={id} id={id} />
+      ) : page === 'ajustes' ? (
+        <SettingsView theme={theme} onTheme={setTheme} />
+      ) : (
+        <Home />
+      )}
     </div>
   )
 }

@@ -1,0 +1,70 @@
+import Papa from 'papaparse'
+import type { CardText } from './decks'
+
+export interface ImportPreview {
+  cards: CardText[]
+  duplicates: number
+  errors: string[]
+}
+
+const HEADERS = [
+  ['frente', 'verso'],
+  ['front', 'back'],
+  ['pergunta', 'resposta'],
+  ['question', 'answer'],
+  ['palavra', 'tradução'],
+]
+
+/** Excel no Windows costuma salvar em Windows-1252 ou UTF-16, não em UTF-8. */
+export function decodeText(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer)
+  }
+}
+
+const key = (c: CardText) => JSON.stringify([c.front.trim().toLowerCase(), c.back.trim().toLowerCase()])
+
+/** Escolhe o separador que gera mais linhas com exatamente duas colunas. */
+function guessDelimiter(text: string): string {
+  let best = ','
+  let most = 0
+  for (const delimiter of ['\t', ';', ',']) {
+    const rows = Papa.parse<string[]>(text, { delimiter }).data
+    const pairs = rows.filter((r) => r.length === 2 && r.every((c) => c.trim())).length
+    if (pairs > most) [best, most] = [delimiter, pairs]
+  }
+  return best
+}
+
+/** `delimiter` vazio detecta vírgula, ponto e vírgula ou tabulação. */
+export function parseCards(text: string, existing: CardText[], delimiter = ''): ImportPreview {
+  const clean = text.replace(/^\uFEFF/, '')
+  const { data, errors: problems } = Papa.parse<string[]>(clean, {
+    delimiter: delimiter || guessDelimiter(clean),
+  })
+  const preview: ImportPreview = { cards: [], duplicates: 0, errors: [] }
+  const seen = new Set(existing.map(key))
+  const badQuotes = new Set(problems.filter((p) => p.type === 'Quotes').map((p) => p.row))
+
+  data.forEach((row, i) => {
+    const cells = row.map((c) => c.trim())
+    if (cells.every((c) => !c)) return
+    const [front = '', back = ''] = cells
+    if (i === 0 && HEADERS.some(([f, b]) => f === front.toLowerCase() && b === back.toLowerCase())) return
+
+    if (badQuotes.has(i)) preview.errors.push(`Linha ${i + 1}: aspas sem fechar.`)
+    else if (!front) preview.errors.push(`Linha ${i + 1}: falta a frente.`)
+    else if (!back) preview.errors.push(`Linha ${i + 1}: falta o verso.`)
+    else if (cells.slice(2).some(Boolean)) preview.errors.push(`Linha ${i + 1}: tem mais de duas colunas.`)
+    else if (seen.has(key({ front, back }))) preview.duplicates++
+    else {
+      seen.add(key({ front, back }))
+      preview.cards.push({ front, back })
+    }
+  })
+  return preview
+}
