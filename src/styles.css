@@ -1,0 +1,137 @@
+/* Cores de docs/identidade-visual.md, com ajustes de contraste (WCAG AA):
+   texto auxiliar claro #5F697B (o #8791A3 fica em 3,2:1 no branco)
+   ação no escuro #7BA4FF com texto escuro */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f4f6fa;
+  --text: #172033;
+  --text-soft: #5f697b;
+  --border: #e3e8f0;
+  --control-border: #8791a3;
+  --action: #2868e8;
+  --on-action: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101522;
+  --surface: #192235;
+  --text: #f5f7fc;
+  --text-soft: #aab4c5;
+  --border: #222e45;
+  --control-border: #8791a3;
+  --action: #7ba4ff;
+  --on-action: #101522;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    color-scheme: dark;
+    --bg: #101522;
+    --surface: #192235;
+    --text: #f5f7fc;
+    --text-soft: #aab4c5;
+    --border: #222e45;
+    --control-border: #8791a3;
+    --action: #7ba4ff;
+    --on-action: #101522;
+  }
+}
+
+:root[data-theme='calm'] {
+  --bg: #f3f1ec;
+  --surface: #eae7e0;
+  --text: #33373f;
+  --text-soft: #575c66;
+  --border: #d9d5cc;
+  --control-border: #7b7f87;
+  --action: #4a6390;
+}
+
+:root[data-theme='calm'] img {
+  filter: saturate(0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.wordmark {
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.theme {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+}
+
+select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.625rem;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+.hero {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: clamp(1.875rem, 5vw, 2.75rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.hero p {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.hero .status {
+  margin-top: 1.5rem;
+  color: var(--text-soft);
+  font-size: 1rem;
+}
